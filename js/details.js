@@ -212,11 +212,12 @@ async function warm() {
 }
 
 // The UI navigates with history.pushState, so follow the URL on every DOM change instead of events.
+// The card goes above the message box, which stays at the bottom of the page.
 function mount() {
-  const wrapper = document.querySelector('.chat-screen-form-wrapper');
-  if (!wrapper) return;
-  if (card.nextElementSibling !== wrapper) wrapper.before(card);
-  for (const h1 of wrapper.parentElement.querySelectorAll('h1')) {
+  const box = document.querySelector('.chat-screen-form-wrapper')?.parentElement;
+  if (!box) return;
+  if (card.nextElementSibling !== box) box.before(card);
+  for (const h1 of box.querySelectorAll('h1')) {
     if (h1.textContent.trim() === 'Hello there') h1.parentElement.style.setProperty('display', 'none', 'important');
   }
 }
@@ -226,6 +227,7 @@ function sync() {
   const next = hash === '' || hash === '/' ? 'new' : hash;
   if (next !== route) {
     route = next;
+    document.documentElement.classList.toggle('astro-new', next === 'new');
     if (next === 'new') {
       showForm();
     } else {
