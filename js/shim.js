@@ -19,6 +19,14 @@
   };
   const write = (key, value) => localStorage.setItem(key, JSON.stringify(value));
 
+  // Earlier visitors had the sidebar pinned open; start them with it hidden, once.
+  if (localStorage.getItem('astrology-chat:layout') !== '1') {
+    const config = read('LlamaUi.config', null);
+    if (config) write('LlamaUi.config', { ...config, alwaysShowSidebarOnDesktop: false });
+    localStorage.setItem('LlamaUi.sidebarExpanded', 'false');
+    localStorage.setItem('astrology-chat:layout', '1');
+  }
+
   const json = (data, status = 200) => new Response(JSON.stringify(data), {
     status,
     headers: { 'Content-Type': 'application/json' },
@@ -26,7 +34,7 @@
   const error = (message, status) => json({ error: { code: status, message, type: 'invalid_request_error' } }, status);
 
   const settings = {
-    alwaysShowSidebarOnDesktop: true,
+    alwaysShowSidebarOnDesktop: false,
     enableDiscoverModels: false,
     useHuggingFaceHub: false,
     jsSandboxEnabled: false,

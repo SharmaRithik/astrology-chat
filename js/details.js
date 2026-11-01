@@ -37,7 +37,7 @@ card.innerHTML = `
     <div class="astro-bar"><span></span></div>
     <button type="button" class="astro-edit">Change details</button>
   </div>
-  <p class="astro-note">Your birth details stay on this device; only the city name is looked up. For reflection, not fate. Not medical, legal or financial advice.</p>`;
+`;
 
 const banner = document.createElement('div');
 banner.className = 'astro-banner';

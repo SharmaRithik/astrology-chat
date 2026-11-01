@@ -6,6 +6,11 @@ html:not(.astro-ready) .conversation-chat-form button[type='submit'] { visibilit
 html.astro-new .chat-screen > div:has(> .chat-screen-form-wrapper) { translate: none !important; }
 
 .astro-card {
+  --astro-tint: #fff7ed;
+  --astro-line: #fed7aa;
+  --astro-accent: #fdba74;
+  --astro-ink: #9a3412;
+  position: relative;
   pointer-events: auto;
   box-sizing: border-box;
   width: 100%;
@@ -14,18 +19,27 @@ html.astro-new .chat-screen > div:has(> .chat-screen-form-wrapper) { translate: 
   overflow-y: auto;
   margin: auto;
   padding: 1.25rem 1.5rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--astro-line);
   border-radius: calc(var(--radius) + 0.75rem);
-  background: var(--card);
+  background: var(--astro-tint);
   color: var(--card-foreground);
   text-align: left;
   font-size: 0.9rem;
   line-height: 1.5;
 }
 
+.dark .astro-card { --astro-tint: #241a12; --astro-line: #4a3220; --astro-accent: #fdba74; --astro-ink: #fdba74; }
+
 .astro-card [hidden], .astro-banner[hidden] { display: none !important; }
 
-.astro-card h2 { margin: 0; font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em; }
+.astro-card h2 {
+  margin: 0;
+  width: fit-content;
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--astro-ink);
+}
 .astro-lead { margin: 0.25rem 0 1rem; color: var(--muted-foreground); }
 
 .astro-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem 1rem; }
@@ -72,36 +86,36 @@ html.astro-new .chat-screen > div:has(> .chat-screen-form-wrapper) { translate: 
   padding: 0.55rem 1.25rem;
   border: 0;
   border-radius: 9999px;
-  background: var(--primary);
-  color: var(--primary-foreground);
+  background: var(--astro-accent);
+  color: #431407;
   font: inherit;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
 }
 .astro-card .astro-edit { grid-column: 1 / -1; justify-self: start; margin-top: 0; background: var(--secondary); color: var(--secondary-foreground); }
 
 .astro-error { margin: 0.75rem 0 0; color: var(--destructive); }
 .astro-error:empty { display: none; }
-.astro-note { margin: 1rem 0 0; color: var(--muted-foreground); font-size: 0.75rem; }
-
-.astro-started h2, .astro-started .astro-lead, .astro-started .astro-note { display: none; }
+.astro-started .astro-lead { display: none; }
+.astro-started h2 { margin-bottom: 0.75rem; }
 
 .astro-chart { display: grid; grid-template-columns: minmax(0, 12rem) 1fr; gap: 0.75rem 1.5rem; align-items: center; }
 .astro-status { grid-column: 1 / -1; margin: 0; color: var(--muted-foreground); }
 .astro-bar { grid-column: 1 / -1; height: 4px; overflow: hidden; border-radius: 9999px; background: var(--muted); }
-.astro-bar span { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--primary); transition: width 0.2s; }
+.astro-bar span { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--astro-accent); transition: width 0.2s; }
 .astro-bar.astro-busy span { animation: astro-pulse 1.2s ease-in-out infinite; }
 @keyframes astro-pulse { 50% { opacity: 0.35; } }
 
 .kundli { width: 100%; height: auto; }
-.kundli rect, .kundli path { fill: none; stroke: var(--muted-foreground); stroke-width: 1.2; }
+.kundli rect, .kundli path { fill: none; stroke: var(--astro-accent); stroke-width: 1.4; }
 .kundli text { text-anchor: middle; dominant-baseline: middle; fill: var(--card-foreground); }
 .kundli .sign { font-size: 10px; fill: var(--muted-foreground); }
-.kundli .planet { font-size: 12px; font-weight: 600; }
+.kundli .planet { font-size: 12px; font-weight: 700; fill: var(--astro-ink); }
 
 .astro-facts dl { display: grid; grid-template-columns: auto 1fr; gap: 0.3rem 1rem; margin: 0; }
 .astro-facts dt { color: var(--muted-foreground); }
 .astro-facts dd { margin: 0; font-weight: 600; }
+
 
 .astro-banner {
   position: fixed;
@@ -121,3 +135,25 @@ html.astro-new .chat-screen > div:has(> .chat-screen-form-wrapper) { translate: 
   .astro-card { margin-top: 2.5rem; }
   .astro-grid, .astro-chart { grid-template-columns: 1fr; }
 }
+
+.astro-control {
+  position: fixed;
+  z-index: 60;
+  top: 0.75rem;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  background: var(--background);
+  color: var(--foreground);
+  cursor: pointer;
+}
+.astro-control:hover { background: var(--accent); }
+.astro-control svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.astro-theme { right: 0.75rem; }
+.astro-panel { right: 3.5rem; }
+
+.astro-disclaimer { margin: 0.4rem 0 0; text-align: center; font-size: 0.75rem; color: var(--muted-foreground); }
