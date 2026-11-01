@@ -105,7 +105,7 @@ function clock(timeZone, base) {
 }
 
 // Good choghadiya periods with Rahu Kaal, Yamaganda and Gulika cut out, joined where they touch.
-function goodTimes(day) {
+export function goodTimes(day) {
   let windows = day.choghadiya.filter((c) => c.quality === 'good').map((c) => ({ start: +c.start, end: +c.end, names: [c.name] }));
   for (const bad of day.avoid) {
     windows = windows.flatMap((w) => {
