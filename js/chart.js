@@ -1,0 +1,386 @@
+// Vedic birth chart: placements, divisional charts, strength, dasha, yogas and transits.
+
+import { positions } from './ephemeris.js';
+import {
+  ASHTAKAVARGA, COMBUSTION, DASHA_ORDER, DASHA_TOTAL, DASHA_YEARS, DAYS_PER_YEAR, DEBILITATION,
+  DUSTHANAS, ENEMIES, EXALTATION, FRIENDS, KENDRAS, MANGLIK_HOUSES, MERCURY_RETRO_COMBUSTION,
+  MOOLATRIKONA, NAKSHATRAS, NAKSHATRA_LORDS, NAKSHATRA_SPAN, OWN_SIGNS, PADA_SPAN, PLANETS, SIGNS,
+  SIGN_LORDS, SPECIAL_ASPECTS, TRIKONAS,
+} from './rules.js';
+
+const DAY_MS = 86400000;
+const TARA_GRAHAS = ['Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn'];
+const MALEFICS = ['Saturn', 'Mars', 'Rahu', 'Ketu'];
+
+export const houseFrom = (sign, fromSign) => ((sign - fromSign + 12) % 12) + 1;
+
+function placement(longitude) {
+  const sign = Math.floor(longitude / 30);
+  const nakshatra = Math.floor(longitude / NAKSHATRA_SPAN);
+  return {
+    longitude,
+    sign,
+    degree: longitude - sign * 30,
+    nakshatra,
+    pada: Math.min(Math.floor((longitude % NAKSHATRA_SPAN) / PADA_SPAN) + 1, 4),
+    nakshatraLord: NAKSHATRA_LORDS[nakshatra % 9],
+  };
+}
+
+function navamsa(longitude) {
+  const sign = Math.floor(longitude / 30);
+  const start = [0, 9, 6, 3][sign % 4];
+  return (start + Math.floor((longitude % 30) / (30 / 9))) % 12;
+}
+
+function dasamsa(longitude) {
+  const sign = Math.floor(longitude / 30);
+  const start = sign % 2 === 0 ? sign : (sign + 8) % 12;
+  return (start + Math.floor((longitude % 30) / 3)) % 12;
+}
+
+export function dignity(planet, sign, degree) {
+  const name = SIGNS[sign];
+  if (EXALTATION[planet] === name) return 'exalted';
+  if (DEBILITATION[planet] === name) return 'debilitated';
+  const mt = MOOLATRIKONA[planet];
+  if (mt && mt[0] === name && degree >= mt[1] && degree < mt[2]) return 'moolatrikona';
+  if (OWN_SIGNS[planet].includes(name) || SIGN_LORDS[sign] === planet) return 'own sign';
+  if (FRIENDS[planet].includes(SIGN_LORDS[sign])) return 'friendly';
+  if (ENEMIES[planet].includes(SIGN_LORDS[sign])) return 'enemy';
+  return 'neutral';
+}
+
+function separation(a, b) {
+  const d = Math.abs(a - b) % 360;
+  return d > 180 ? 360 - d : d;
+}
+
+function isCombust(planet, distance, retrograde) {
+  if (!(planet in COMBUSTION)) return false;
+  const limit = planet === 'Mercury' && retrograde ? MERCURY_RETRO_COMBUSTION : COMBUSTION[planet];
+  return distance <= limit;
+}
+
+export function aspectedHouses(planet, house) {
+  const offsets = [7, ...(SPECIAL_ASPECTS[planet] || [])];
+  return offsets.map((n) => ((house - 1 + n - 1) % 12) + 1);
+}
+
+function ashtakavarga(signs) {
+  const bav = {};
+  const sav = new Array(12).fill(0);
+  for (const [planet, table] of Object.entries(ASHTAKAVARGA)) {
+    bav[planet] = new Array(12).fill(0);
+    for (const [ref, houses] of Object.entries(table)) {
+      for (const h of houses) bav[planet][(signs[ref] + h - 1) % 12] += 1;
+    }
+    bav[planet].forEach((points, i) => { sav[i] += points; });
+  }
+  return { bav, sav };
+}
+
+function periods(lord, start, totalDays, depth) {
+  const order = [...DASHA_ORDER.slice(DASHA_ORDER.indexOf(lord)), ...DASHA_ORDER.slice(0, DASHA_ORDER.indexOf(lord))];
+  let t = start;
+  return order.map((sub) => {
+    const days = (totalDays * DASHA_YEARS[sub]) / DASHA_TOTAL;
+    const period = { lord: sub, start: new Date(t), end: new Date(t + days * DAY_MS) };
+    if (depth > 1) period.sub = periods(sub, t, days, depth - 1);
+    t += days * DAY_MS;
+    return period;
+  });
+}
+
+function vimshottari(moonLongitude, birth) {
+  const moon = placement(moonLongitude);
+  const lord = moon.nakshatraLord;
+  const elapsed = (moonLongitude - moon.nakshatra * NAKSHATRA_SPAN) / NAKSHATRA_SPAN;
+  const balanceYears = DASHA_YEARS[lord] * (1 - elapsed);
+  const fullDays = DASHA_YEARS[lord] * DAYS_PER_YEAR;
+  const startOfFirst = birth.getTime() - elapsed * fullDays * DAY_MS;
+  const cycle = periods(lord, startOfFirst, DASHA_TOTAL * DAYS_PER_YEAR, 3);
+  return { birth, balanceYears, mahadashas: cycle.map(({ lord: l, start, end, sub }) => ({ lord: l, start, end, antardashas: sub })) };
+}
+
+export function dashaAt(dasha, date) {
+  const t = date.getTime();
+  if (t < dasha.birth.getTime()) return {};
+  const find = (list) => list.find((p) => p.start.getTime() <= t && t < p.end.getTime());
+  const md = find(dasha.mahadashas);
+  const ad = md && find(md.antardashas);
+  const pd = ad && find(ad.sub);
+  return { mahadasha: md, antardasha: ad, pratyantardasha: pd };
+}
+
+function lordsOf(lagna) {
+  const houses = {};
+  for (let h = 1; h <= 12; h++) {
+    const lord = SIGN_LORDS[(lagna + h - 1) % 12];
+    (houses[lord] ||= []).push(h);
+  }
+  return houses;
+}
+
+function functionalRoles(lagna, rules) {
+  const badhakaHouse = [11, 9, 7][lagna % 3];
+  const roles = {};
+  for (const planet of PLANETS.slice(0, 7)) {
+    const owned = rules[planet] || [];
+    const list = [];
+    const kendra = owned.some((h) => [4, 7, 10].includes(h));
+    const trikona = owned.some((h) => [5, 9].includes(h));
+    if (kendra && trikona) list.push('yogakaraka');
+    if (owned.some((h) => TRIKONAS.includes(h))) list.push('functional benefic');
+    if (!owned.includes(1) && owned.some((h) => DUSTHANAS.includes(h))) list.push('functional malefic');
+    if (owned.includes(badhakaHouse)) list.push('badhaka');
+    roles[planet] = list;
+  }
+  return { roles, badhakaHouse };
+}
+
+function connection(chart, a, b) {
+  if (a === b) return 'same planet';
+  const pa = chart.planets[a];
+  const pb = chart.planets[b];
+  if (pa.sign === pb.sign) return `conjunction in house ${pa.house}`;
+  if (SIGN_LORDS[pa.sign] === b && SIGN_LORDS[pb.sign] === a) return 'exchange';
+  if (aspectedHouses(a, pa.house).includes(pb.house) && aspectedHouses(b, pb.house).includes(pa.house)) {
+    return 'mutual aspect';
+  }
+  return null;
+}
+
+function lordOf(chart, house) {
+  return SIGN_LORDS[(chart.ascendant.sign + house - 1) % 12];
+}
+
+function yogas(chart) {
+  const found = [];
+  const { planets } = chart;
+  const moon = planets.Moon.sign;
+  const fromMoon = (p) => houseFrom(planets[p].sign, moon);
+
+  if (KENDRAS.includes(fromMoon('Jupiter'))) {
+    found.push({ name: 'Gajakesari', detail: `Jupiter in house ${fromMoon('Jupiter')} from the Moon` });
+  }
+  if (planets.Sun.sign === planets.Mercury.sign) {
+    found.push({
+      name: 'Budhaditya',
+      detail: planets.Mercury.combust ? 'Sun with Mercury, weakened because Mercury is combust' : 'Sun with Mercury',
+    });
+  }
+  const second = TARA_GRAHAS.filter((p) => fromMoon(p) === 2);
+  const twelfth = TARA_GRAHAS.filter((p) => fromMoon(p) === 12);
+  if (second.length && twelfth.length) {
+    found.push({ name: 'Durudhara', detail: `${second.join(', ')} 2nd and ${twelfth.join(', ')} 12th from the Moon` });
+  } else if (second.length) {
+    found.push({ name: 'Sunapha', detail: `${second.join(', ')} 2nd from the Moon` });
+  } else if (twelfth.length) {
+    found.push({ name: 'Anapha', detail: `${twelfth.join(', ')} 12th from the Moon` });
+  } else if (!TARA_GRAHAS.some((p) => KENDRAS.includes(fromMoon(p)))) {
+    const reasons = [];
+    if (KENDRAS.includes(planets.Moon.house)) reasons.push('Moon in a kendra');
+    if (PLANETS.some((p) => p !== 'Moon' && planets[p].sign === moon)) reasons.push('Moon conjunct a planet');
+    if (aspectedHouses('Jupiter', planets.Jupiter.house).includes(planets.Moon.house)) {
+      reasons.push('Jupiter aspects the Moon');
+    }
+    found.push({
+      name: 'Kemadruma',
+      detail: reasons.length ? `cancelled: ${reasons.join(', ')}` : 'no planets around the Moon',
+    });
+  }
+
+  const mahapurusha = { Mars: 'Ruchaka', Mercury: 'Bhadra', Jupiter: 'Hamsa', Venus: 'Malavya', Saturn: 'Shasha' };
+  for (const [planet, name] of Object.entries(mahapurusha)) {
+    const p = planets[planet];
+    if (KENDRAS.includes(p.house) && ['exalted', 'own sign', 'moolatrikona'].includes(p.dignity)) {
+      found.push({ name, detail: `${planet} ${p.dignity} in house ${p.house}` });
+    }
+  }
+
+  const pairs = [
+    ['Raja', [1, 4, 7, 10], [5, 9]],
+    ['Dhana', [2], [11]],
+    ['Lakshmi', [5], [9]],
+    ['Dharma-Karma Adhipati', [9], [10]],
+  ];
+  const seen = new Set();
+  for (const [name, left, right] of pairs) {
+    for (const h1 of left) {
+      for (const h2 of right) {
+        const a = lordOf(chart, h1);
+        const b = lordOf(chart, h2);
+        const how = connection(chart, a, b);
+        const key = `${name}:${[a, b].sort().join('+')}`;
+        if (!how || seen.has(key)) continue;
+        seen.add(key);
+        const detail = how === 'same planet'
+          ? `${a} rules houses ${h1} and ${h2}`
+          : `${h1}th lord ${a} and ${h2}th lord ${b}, ${how}`;
+        found.push({ name, detail });
+      }
+    }
+  }
+
+  const saraswati = ['Mercury', 'Jupiter', 'Venus'];
+  if (saraswati.every((p) => KENDRAS.includes(planets[p].house) || TRIKONAS.includes(planets[p].house))) {
+    found.push({ name: 'Saraswati', detail: 'Mercury, Jupiter and Venus in kendras or trikonas' });
+  }
+
+  const daridra = [2, 11].filter((h) => DUSTHANAS.includes(planets[lordOf(chart, h)].house));
+  if (daridra.length === 2) {
+    found.push({
+      name: 'Daridra',
+      detail: daridra.map((h) => `${h}th lord ${lordOf(chart, h)} in house ${planets[lordOf(chart, h)].house}`).join(', '),
+    });
+  }
+  return found;
+}
+
+function manglik(chart) {
+  const mars = chart.planets.Mars;
+  const from = {
+    Lagna: houseFrom(mars.sign, chart.ascendant.sign),
+    Moon: houseFrom(mars.sign, chart.planets.Moon.sign),
+    Venus: houseFrom(mars.sign, chart.planets.Venus.sign),
+  };
+  const refs = Object.keys(from).filter((r) => MANGLIK_HOUSES.includes(from[r]));
+  const relief = [];
+  if (['Aries', 'Scorpio', 'Capricorn'].includes(SIGNS[mars.sign])) relief.push('Mars in own or exaltation sign');
+  const jupiter = aspectedHouses('Jupiter', chart.planets.Jupiter.house);
+  if (jupiter.includes(mars.house)) relief.push('Jupiter aspects Mars');
+  if (jupiter.includes(7)) relief.push('Jupiter aspects the 7th house');
+  if (mars.house === 2 && ['Gemini', 'Virgo'].includes(SIGNS[mars.sign])) relief.push('Mars in the 2nd in a Mercury sign');
+  if ([1, 4, 7, 8, 12].includes(chart.planets.Saturn.house)) relief.push(`Saturn in house ${chart.planets.Saturn.house}`);
+  return { from, refs, relief };
+}
+
+function afflictions(chart, planet) {
+  const p = chart.planets[planet];
+  const list = [];
+  const node = planet === 'Rahu' || planet === 'Ketu';
+  if (!node && p.dignity === 'debilitated') list.push('debilitated');
+  if (!node && p.dignity === 'enemy') list.push('in an enemy sign');
+  if (p.combust) list.push('combust');
+  if (DUSTHANAS.includes(p.house)) list.push(`in dusthana house ${p.house}`);
+  const with_ = MALEFICS.filter((m) => m !== planet && chart.planets[m].sign === p.sign);
+  if (with_.length) list.push(`with ${with_.join(', ')}`);
+  const aspecting = MALEFICS.filter((m) => m !== planet && chart.planets[m].sign !== p.sign
+    && !(node && (m === 'Rahu' || m === 'Ketu'))
+    && aspectedHouses(m, chart.planets[m].house).includes(p.house));
+  if (aspecting.length) list.push(`aspected by ${aspecting.join(', ')}`);
+  return list;
+}
+
+// birth: { date: Date (UTC instant), latitude, longitude }
+export function buildChart(birth) {
+  const raw = positions(birth.date, birth.latitude, birth.longitude);
+  const asc = placement(raw.ascendant);
+  const sun = raw.planets.Sun.longitude;
+
+  const planets = {};
+  for (const name of PLANETS) {
+    const { longitude, speed } = raw.planets[name];
+    const p = placement(longitude);
+    const retrograde = name === 'Rahu' || name === 'Ketu' ? true : speed < 0;
+    const distance = separation(longitude, sun);
+    planets[name] = {
+      ...p,
+      speed,
+      retrograde,
+      house: houseFrom(p.sign, asc.sign),
+      dignity: dignity(name, p.sign, p.degree),
+      combust: name !== 'Sun' && isCombust(name, distance, retrograde),
+      sunDistance: distance,
+      d9: navamsa(longitude),
+      d10: dasamsa(longitude),
+    };
+  }
+
+  const rules = lordsOf(asc.sign);
+  const houses = [];
+  for (let h = 1; h <= 12; h++) {
+    const sign = (asc.sign + h - 1) % 12;
+    const lord = SIGN_LORDS[sign];
+    houses.push({
+      house: h,
+      sign,
+      lord,
+      lordHouse: planets[lord].house,
+      planets: PLANETS.filter((p) => planets[p].house === h),
+      aspectedBy: PLANETS.filter((p) => aspectedHouses(p, planets[p].house).includes(h)),
+    });
+  }
+
+  const signs = Object.fromEntries(PLANETS.slice(0, 7).map((p) => [p, planets[p].sign]));
+  signs.Ascendant = asc.sign;
+
+  const atmakaraka = PLANETS.slice(0, 7).reduce((best, p) => (planets[p].degree > planets[best].degree ? p : best));
+
+  const chart = {
+    birth,
+    ayanamsa: raw.ayanamsa,
+    ascendant: { ...asc, d9: navamsa(raw.ascendant), d10: dasamsa(raw.ascendant) },
+    planets,
+    houses,
+    rules,
+    atmakaraka,
+    ashtakavarga: ashtakavarga(signs),
+    dasha: vimshottari(planets.Moon.longitude, birth.date),
+    functional: functionalRoles(asc.sign, rules),
+  };
+  chart.yogas = yogas(chart);
+  chart.manglik = manglik(chart);
+  chart.afflictions = Object.fromEntries(PLANETS.map((p) => [p, afflictions(chart, p)]));
+  return chart;
+}
+
+const JUPITER_GOOD_FROM_MOON = [2, 5, 7, 9, 11];
+const SATURN_GOOD_FROM_MOON = [3, 6, 11];
+
+export function transits(chart, date) {
+  const raw = positions(date);
+  const moonSign = chart.planets.Moon.sign;
+  const now = {};
+  for (const name of PLANETS) {
+    const { longitude, speed } = raw.planets[name];
+    const sign = Math.floor(longitude / 30);
+    const conjunctions = PLANETS.filter((natal) => natal !== name
+      && separation(longitude, chart.planets[natal].longitude) <= 5);
+    if (separation(longitude, chart.ascendant.longitude) <= 5) conjunctions.push('Ascendant');
+    now[name] = {
+      longitude,
+      sign,
+      nakshatra: Math.floor(longitude / NAKSHATRA_SPAN),
+      retrograde: name === 'Rahu' || name === 'Ketu' ? true : speed < 0,
+      fromLagna: houseFrom(sign, chart.ascendant.sign),
+      fromMoon: houseFrom(sign, moonSign),
+      sav: chart.ashtakavarga.sav[sign],
+      conjunctions,
+    };
+  }
+
+  const saturnFromMoon = now.Saturn.fromMoon;
+  const sadeSati = { 12: 'rising', 1: 'peak', 2: 'setting' }[saturnFromMoon] || null;
+
+  const touches = (planet, fromSign) => {
+    const h = houseFrom(now[planet].sign, fromSign);
+    return [h, ...aspectedHouses(planet, h)];
+  };
+  const doubleTransit = {};
+  for (const [label, fromSign] of [['Lagna', chart.ascendant.sign], ['Moon', moonSign]]) {
+    const jupiter = touches('Jupiter', fromSign);
+    doubleTransit[label] = touches('Saturn', fromSign).filter((h) => jupiter.includes(h)).sort((a, b) => a - b);
+  }
+
+  return {
+    date,
+    planets: now,
+    sadeSati,
+    jupiterFavorable: JUPITER_GOOD_FROM_MOON.includes(now.Jupiter.fromMoon),
+    saturnFavorable: SATURN_GOOD_FROM_MOON.includes(saturnFromMoon),
+    doubleTransit,
+    dasha: dashaAt(chart.dasha, date),
+  };
+}

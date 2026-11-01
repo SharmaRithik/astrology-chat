@@ -1,0 +1,10 @@
+{
+  "name": "astrology-chat",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@wllama/wllama": "3.8.1",
+    "astronomy-engine": "2.1.19",
+    "coi-serviceworker": "0.1.7"
+  }
+}

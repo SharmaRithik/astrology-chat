@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Astrology Chat · कुंडली से पूछें</title>
+  <meta name="description" content="Ask questions about your Vedic birth chart. Free and private: the chart and the AI run in your browser.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M2 2h28v28H2zM2 2l28 28M30 2L2 30M16 2l14 14-14 14L2 16z' fill='none' stroke='%23b4531f' stroke-width='2'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="coi-serviceworker.js"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "astronomy-engine": "./vendor/astronomy.js",
+        "@wllama/wllama": "./vendor/wllama/index.js"
+      }
+    }
+  </script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Astrology Chat</h1>
+    <p>Ask your Vedic birth chart anything · अपनी कुंडली से कुछ भी पूछें</p>
+  </header>
+
+  <main>
+    <form id="birth" autocomplete="off">
+      <label>Name · नाम <small>(optional)</small>
+        <input id="name" maxlength="60">
+      </label>
+      <div class="row">
+        <label>Date of birth · जन्म तिथि
+          <input id="date" type="date" min="1902-01-01" required>
+        </label>
+        <label>Time of birth · जन्म समय
+          <input id="time" type="time" required>
+        </label>
+      </div>
+      <label class="place">Place of birth · जन्म स्थान
+        <input id="place" placeholder="Start typing a city" required>
+        <ul id="places" role="listbox"></ul>
+      </label>
+      <p id="form-error" class="error" role="alert"></p>
+      <button type="submit">Show my chart · कुंडली देखें</button>
+      <p class="note">Your details never leave this device. Only the city name is looked up, to find its coordinates.</p>
+    </form>
+
+    <section id="result" hidden>
+      <div id="kundli"></div>
+      <div id="facts"></div>
+    </section>
+
+    <section id="chat" hidden>
+      <button id="load" type="button">Load the AI · AI शुरू करें <small id="model-size"></small></button>
+      <p id="load-note" class="note">The model downloads once and then stays in your browser.</p>
+      <p id="status" role="status"></p>
+      <div id="messages" aria-live="polite"></div>
+      <div id="suggestions" hidden>
+        <button type="button">How will my career go?</button>
+        <button type="button">When is a good time for marriage?</button>
+        <button type="button">What does my current dasha mean for me?</button>
+        <button type="button">मेरी सेहत के बारे में बताइए</button>
+      </div>
+      <form id="ask">
+        <textarea id="question" rows="2" placeholder="Ask a question · प्रश्न पूछें" disabled></textarea>
+        <button type="submit" disabled>Ask</button>
+        <button id="stop" type="button" hidden>Stop</button>
+      </form>
+    </section>
+  </main>
+
+  <footer>
+    <p>For reflection, not fate. Not medical, legal or financial advice.</p>
+    <p><a href="https://github.com/SharmaRithik/astrology-chat">Source</a> · Places by <a href="https://open-meteo.com/">Open-Meteo</a> · Runs on <a href="https://github.com/ngxson/wllama">wllama</a> and <a href="https://github.com/ggml-org/llama.cpp">llama.cpp</a></p>
+  </footer>
+</body>
+</html>
