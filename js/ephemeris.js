@@ -72,6 +72,21 @@ function ascendant(time, latitude, longitude) {
   return norm(asc / DEG - siderealShift(time));
 }
 
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+// The Vedic weekday (vara) runs from one sunrise to the next.
+export function weekday(date, latitude, longitude) {
+  const observer = new Astronomy.Observer(latitude, longitude, 0);
+  let sunrise = null;
+  let rise = Astronomy.SearchRiseSet(Astronomy.Body.Sun, observer, +1, Astronomy.MakeTime(date).AddDays(-1.5), 2);
+  while (rise && rise.date <= date) {
+    sunrise = rise;
+    rise = Astronomy.SearchRiseSet(Astronomy.Body.Sun, observer, +1, rise.AddDays(0.01), 2);
+  }
+  const start = sunrise ? sunrise.date : date;
+  return WEEKDAYS[new Date(start.getTime() + (longitude / 15) * 3600000).getUTCDay()];
+}
+
 // date: a JS Date in UTC. Returns longitudes in degrees and daily speeds.
 export function positions(date, latitude, longitude) {
   const time = Astronomy.MakeTime(date);

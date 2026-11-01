@@ -76,11 +76,7 @@ export const SPECIAL_ASPECTS = { Mars: [4, 8], Jupiter: [5, 9], Saturn: [3, 10] 
 export const KENDRAS = [1, 4, 7, 10];
 export const TRIKONAS = [1, 5, 9];
 export const DUSTHANAS = [6, 8, 12];
-export const UPACHAYAS = [3, 6, 10, 11];
 export const MANGLIK_HOUSES = [1, 2, 4, 7, 8, 12];
-
-export const NATURAL_BENEFICS = ['Jupiter', 'Venus', 'Mercury', 'Moon'];
-export const NATURAL_MALEFICS = ['Saturn', 'Mars', 'Rahu', 'Ketu', 'Sun'];
 
 export const HOUSE_TOPICS = {
   1: 'self, body, health',

@@ -71,7 +71,13 @@ form.addEventListener('submit', async (event) => {
   const { value: date } = $('date');
   const { value: time } = $('time');
   const name = $('name').value.trim();
-  const born = localToUtc(date, time, place.timezone);
+  let born;
+  try {
+    born = localToUtc(date, time, place.timezone);
+  } catch (e) {
+    error.textContent = e.message;
+    return;
+  }
   if (date < '1902-01-01' || born > new Date()) {
     error.textContent = 'Please enter a birth date between 1902 and today.';
     return;
@@ -84,7 +90,8 @@ form.addEventListener('submit', async (event) => {
   $('result').hidden = false;
 
   busy?.abort();
-  system = systemPrompt(chartContext(chart, now, { name, born: formatBorn(date, time), place: place.label }));
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  system = systemPrompt(chartContext(chart, now, { name, born: formatBorn(date, time), place: place.label }, timeZone));
   history = [];
   log.replaceChildren();
   chat.hidden = false;

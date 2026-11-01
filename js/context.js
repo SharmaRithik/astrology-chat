@@ -5,8 +5,16 @@ import { HOUSE_TOPICS, NAKSHATRAS, PLANETS, SIGNS } from './rules.js';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-const month = (d) => `${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
-const day = (d) => `${d.getUTCDate()} ${month(d)}`;
+// Dates are shown in the reader's time zone; the bench and training data use UTC.
+function calendar(timeZone) {
+  const format = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: 'numeric', day: 'numeric' });
+  const parts = (date) => Object.fromEntries(format.formatToParts(date).map((p) => [p.type, Number(p.value)]));
+  return {
+    year: (date) => parts(date).year,
+    month: (date) => { const p = parts(date); return `${MONTHS[p.month - 1]} ${p.year}`; },
+    day: (date) => { const p = parts(date); return `${p.day} ${MONTHS[p.month - 1]} ${p.year}`; },
+  };
+}
 const deg = (x) => `${x.toFixed(1)}°`;
 const ordinal = (n) => `${n}${(n % 100 >= 11 && n % 100 <= 13) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th')}`;
 const list = (items) => (items.length ? items.join(', ') : 'none');
@@ -41,7 +49,7 @@ function rolesLine(chart) {
   ].join('. ');
 }
 
-function dashaLines(chart, now) {
+function dashaLines(chart, now, { year, month, day }) {
   const { mahadasha: md, antardasha: ad, pratyantardasha: pd } = now.dasha;
   const birth = chart.birth.date;
   const lines = [];
@@ -51,7 +59,7 @@ function dashaLines(chart, now) {
       + `${pd.lord} pratyantardasha (until ${day(pd.end)})`);
   }
   const mds = chart.dasha.mahadashas.filter((m) => m.end > birth);
-  lines.push(`Mahadashas: ${mds.map((m) => `${m.lord} ${(m.start < birth ? birth : m.start).getUTCFullYear()} to ${m.end.getUTCFullYear()}`).join(', ')}`);
+  lines.push(`Mahadashas: ${mds.map((m) => `${m.lord} ${year(m.start < birth ? birth : m.start)} to ${year(m.end)}`).join(', ')}`);
   if (md) {
     const next = [...md.antardashas, ...(chart.dasha.mahadashas[chart.dasha.mahadashas.indexOf(md) + 1]?.antardashas || [])]
       .filter((a) => a.start > now.date)
@@ -86,7 +94,8 @@ function yogaLines(yogas) {
 }
 
 // info: { name, born, place } as the person typed them.
-export function chartContext(chart, now, info) {
+export function chartContext(chart, now, info, timeZone = 'UTC') {
+  const cal = calendar(timeZone);
   const { ascendant: asc, planets } = chart;
   const moon = planets.Moon;
   const m = chart.manglik;
@@ -99,7 +108,7 @@ export function chartContext(chart, now, info) {
   return [
     'BIRTH CHART (Vedic, Lahiri ayanamsa, whole-sign houses)',
     info.name ? `Name: ${info.name}` : null,
-    `Born: ${info.born}, ${info.place}`,
+    `Born: ${info.born}, ${info.place} (a ${chart.weekday}, counted from sunrise)`,
     `Lagna: ${SIGNS[asc.sign]} ${deg(asc.degree)}, ${NAKSHATRAS[asc.nakshatra]} pada ${asc.pada}`,
     `Moon sign: ${SIGNS[moon.sign]}, nakshatra ${NAKSHATRAS[moon.nakshatra]} pada ${moon.pada}`,
     `Atmakaraka: ${chart.atmakaraka}`,
@@ -126,10 +135,10 @@ export function chartContext(chart, now, info) {
     'DASAMSA (D10)',
     `Lagna ${SIGNS[asc.d10]}. ${d10}`,
     '',
-    `DASHA (Vimshottari, today ${day(now.date)})`,
-    ...dashaLines(chart, now),
+    `DASHA (Vimshottari, today ${cal.day(now.date)})`,
+    ...dashaLines(chart, now, cal),
     '',
-    `TRANSITS (today ${day(now.date)})`,
+    `TRANSITS (today ${cal.day(now.date)})`,
     ...transitLines(chart, now),
   ].filter((line) => line !== null).join('\n');
 }

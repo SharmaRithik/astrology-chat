@@ -34,5 +34,8 @@ export function localToUtc(date, time, timeZone) {
   const wall = Date.UTC(y, m - 1, d, hh, mm);
   let utc = wall - offsetMinutes(wall, timeZone) * 60000;
   utc = wall - offsetMinutes(utc, timeZone) * 60000;
+  if (utc + offsetMinutes(utc, timeZone) * 60000 !== wall) {
+    throw new RangeError('That time did not exist there, because the clocks moved forward. Please check the birth time.');
+  }
   return new Date(utc);
 }
