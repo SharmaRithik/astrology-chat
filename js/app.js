@@ -1,6 +1,6 @@
 import { buildChart, transits } from './chart.js';
 import { chartSvg, facts } from './chart-view.js';
-import { chartContext, systemPrompt } from './context.js';
+import { chartContext, formatBorn, systemPrompt } from './context.js';
 import { localToUtc, searchPlaces } from './geo.js';
 import { Model, modelInfo } from './llm.js';
 
@@ -59,11 +59,6 @@ placeInput.addEventListener('input', () => {
   if (query.length >= 2) findPlaces(query);
   else placeList.replaceChildren();
 });
-
-function formatBorn(date, time) {
-  const d = new Date(`${date}T00:00:00Z`);
-  return `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}, ${time}`;
-}
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();

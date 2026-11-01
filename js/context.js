@@ -11,6 +11,12 @@ const deg = (x) => `${x.toFixed(1)}°`;
 const ordinal = (n) => `${n}${(n % 100 >= 11 && n % 100 <= 13) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th')}`;
 const list = (items) => (items.length ? items.join(', ') : 'none');
 
+// "1998-08-15", "19:45" -> "15 Aug 1998, 19:45"
+export function formatBorn(date, time) {
+  const [y, m, d] = date.split('-').map(Number);
+  return `${d} ${MONTHS[m - 1]} ${y}, ${time}`;
+}
+
 function planetLine(name, p) {
   const parts = [`${SIGNS[p.sign]} ${deg(p.degree)}`, `house ${p.house}`, `${NAKSHATRAS[p.nakshatra]} pada ${p.pada}`];
   if (name !== 'Rahu' && name !== 'Ketu') parts.push(p.dignity);
