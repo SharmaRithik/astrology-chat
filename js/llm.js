@@ -5,56 +5,51 @@ import { Wllama } from '@wllama/wllama';
 const MODEL_DIR = new URL('../model/', import.meta.url);
 const WASM_URL = new URL('../vendor/wllama/wllama.wasm', import.meta.url).href;
 const CONTEXT_SIZE = 4096;
+const MAX_TOKENS = 800;
 const HISTORY_TURNS = 6;
 
 // model/model.json is written at build time: { name, bytes, files }.
-let manifest;
-export function modelInfo() {
-  manifest ||= fetch(new URL('model.json', MODEL_DIR)).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-  return manifest;
-}
+export const info = fetch(new URL('model.json', MODEL_DIR)).then((r) => r.json());
 
-export class Model {
-  constructor() {
-    this.wllama = new Wllama({ default: WASM_URL });
-    this.system = null;
-  }
+const wllama = new Wllama({ default: WASM_URL });
+let loading = null;
 
-  async load(onProgress) {
-    const info = await modelInfo();
-    if (!info) throw new Error('model files are missing');
-    await this.wllama.loadModelFromUrl(new URL(info.files[0], MODEL_DIR).href, {
+// Downloads once, then loads from the browser cache on later visits.
+export function load(onProgress = () => {}) {
+  loading ||= info
+    .then((m) => wllama.loadModelFromUrl(new URL(m.files[0], MODEL_DIR).href, {
       n_ctx: CONTEXT_SIZE,
       reasoning: false,
       progressCallback: ({ loaded, total }) => onProgress(total ? loaded / total : 0),
+    }))
+    .catch((error) => {
+      loading = null;
+      throw error;
     });
-  }
+  return loading;
+}
 
-  // Process the chart prompt ahead of the first question, so the answer starts quickly.
-  async prepare(system) {
-    this.system = system;
-    await this.wllama.createChatCompletion({
-      messages: [{ role: 'system', content: system }, { role: 'user', content: 'Hello' }],
-      max_tokens: 1,
-    });
-  }
+export const isLoaded = () => wllama.isModelLoaded();
 
-  async ask(history, onText, signal) {
-    // Past HISTORY_TURNS the oldest turns drop off, so only the system prompt stays cached.
-    const messages = [{ role: 'system', content: this.system }, ...history.slice(-HISTORY_TURNS * 2)];
-    const stream = await this.wllama.createChatCompletion({
-      messages,
-      max_tokens: 600,
-      temperature: 0.4,
-      top_p: 0.9,
-      stream: true,
-      abortSignal: signal,
-    });
-    let text = '';
-    for await (const chunk of stream) {
-      text += chunk.choices[0]?.delta?.content ?? '';
-      onText(text);
-    }
-    return text;
-  }
+// Process the chart prompt ahead of the first question, so the answer starts quickly.
+export async function prepare(system) {
+  await load();
+  await wllama.createChatCompletion({
+    messages: [{ role: 'system', content: system }, { role: 'user', content: 'Hello' }],
+    max_tokens: 1,
+  });
+}
+
+// Past HISTORY_TURNS the oldest turns drop off, so only the system prompt stays cached.
+export async function stream(system, history, options, signal) {
+  await load();
+  return wllama.createChatCompletion({
+    messages: [{ role: 'system', content: system }, ...history.slice(-HISTORY_TURNS * 2)],
+    stream: true,
+    max_tokens: Math.min(options.max_tokens ?? MAX_TOKENS, MAX_TOKENS),
+    temperature: options.temperature ?? 0.4,
+    top_p: options.top_p ?? 0.9,
+    top_k: options.top_k ?? 40,
+    abortSignal: signal,
+  });
 }

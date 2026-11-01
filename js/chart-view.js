@@ -46,12 +46,12 @@ export function facts(chart, now) {
   const { ascendant: asc, planets } = chart;
   const { mahadasha: md, antardasha: ad } = now.dasha;
   const rows = [
-    ['Lagna · लग्न', `${SIGNS[asc.sign]} ${asc.degree.toFixed(1)}°`],
-    ['Moon sign · राशि', SIGNS[planets.Moon.sign]],
-    ['Nakshatra · नक्षत्र', `${NAKSHATRAS[planets.Moon.nakshatra]}, pada ${planets.Moon.pada}`],
-    ['Dasha · दशा', md ? `${md.lord} / ${ad.lord}` : '—'],
-    ['Sade Sati · साढ़े साती', now.sadeSati ? `Yes, ${now.sadeSati} phase` : 'No'],
-    ['Manglik · मांगलिक', chart.manglik.refs.length ? `From ${chart.manglik.refs.join(', ')}` : 'No'],
+    ['Lagna', `${SIGNS[asc.sign]} ${asc.degree.toFixed(1)}°`],
+    ['Moon sign', SIGNS[planets.Moon.sign]],
+    ['Nakshatra', `${NAKSHATRAS[planets.Moon.nakshatra]}, pada ${planets.Moon.pada}`],
+    ['Dasha', md ? `${md.lord} / ${ad.lord}` : '—'],
+    ['Sade Sati', now.sadeSati ? `Yes, ${now.sadeSati} phase` : 'No'],
+    ['Manglik', chart.manglik.refs.length ? `From ${chart.manglik.refs.join(', ')}` : 'No'],
   ];
   const dl = document.createElement('dl');
   for (const [term, value] of rows) {

@@ -1,0 +1,118 @@
+/* The birth details card, drawn with llama.cpp UI's own theme variables. */
+
+html:not(.astro-ready) .conversation-chat-form button[type='submit'] { visibility: hidden; }
+
+.astro-card {
+  pointer-events: auto;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 48rem;
+  max-height: calc(100dvh - 12rem);
+  overflow-y: auto;
+  margin: 0 auto 1rem;
+  padding: 1.25rem 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) + 0.75rem);
+  background: var(--card);
+  color: var(--card-foreground);
+  text-align: left;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.astro-card [hidden], .astro-banner[hidden] { display: none !important; }
+
+.astro-card h2 { margin: 0; font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em; }
+.astro-lead { margin: 0.25rem 0 1rem; color: var(--muted-foreground); }
+
+.astro-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem 1rem; }
+.astro-card label { display: block; font-weight: 500; }
+.astro-card label span { color: var(--muted-foreground); font-weight: 400; }
+.astro-card input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 0.3rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--input);
+  border-radius: var(--radius);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+}
+.astro-card input:focus { outline: 2px solid var(--ring); outline-offset: 1px; }
+
+.astro-place { position: relative; }
+.astro-place ul {
+  position: absolute;
+  z-index: 10;
+  left: 0;
+  right: 0;
+  margin: 0.25rem 0 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.15);
+  font-weight: 400;
+}
+.astro-place ul:empty { display: none; }
+.astro-place li { padding: 0.5rem 0.75rem; cursor: pointer; }
+.astro-place li:hover, .astro-place li:focus { background: var(--accent); outline: none; }
+
+.astro-card button {
+  margin-top: 1rem;
+  padding: 0.55rem 1.25rem;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.astro-card .astro-edit { grid-column: 1 / -1; justify-self: start; margin-top: 0; background: var(--secondary); color: var(--secondary-foreground); }
+
+.astro-error { margin: 0.75rem 0 0; color: var(--destructive); }
+.astro-error:empty { display: none; }
+.astro-note { margin: 1rem 0 0; color: var(--muted-foreground); font-size: 0.75rem; }
+
+.astro-started h2, .astro-started .astro-lead, .astro-started .astro-note { display: none; }
+
+.astro-chart { display: grid; grid-template-columns: minmax(0, 12rem) 1fr; gap: 0.75rem 1.5rem; align-items: center; }
+.astro-status { grid-column: 1 / -1; margin: 0; color: var(--muted-foreground); }
+.astro-bar { grid-column: 1 / -1; height: 4px; overflow: hidden; border-radius: 9999px; background: var(--muted); }
+.astro-bar span { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--primary); transition: width 0.2s; }
+.astro-bar.astro-busy span { animation: astro-pulse 1.2s ease-in-out infinite; }
+@keyframes astro-pulse { 50% { opacity: 0.35; } }
+
+.kundli { width: 100%; height: auto; }
+.kundli rect, .kundli path { fill: none; stroke: var(--muted-foreground); stroke-width: 1.2; }
+.kundli text { text-anchor: middle; dominant-baseline: middle; fill: var(--card-foreground); }
+.kundli .sign { font-size: 10px; fill: var(--muted-foreground); }
+.kundli .planet { font-size: 12px; font-weight: 600; }
+
+.astro-facts dl { display: grid; grid-template-columns: auto 1fr; gap: 0.3rem 1rem; margin: 0; }
+.astro-facts dt { color: var(--muted-foreground); }
+.astro-facts dd { margin: 0; font-weight: 600; }
+
+.astro-banner {
+  position: fixed;
+  z-index: 100;
+  top: 0.75rem;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.35rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  font-size: 0.8rem;
+}
+
+@media (max-width: 640px) {
+  .astro-grid, .astro-chart { grid-template-columns: 1fr; }
+}

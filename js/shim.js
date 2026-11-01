@@ -1,0 +1,128 @@
+// Answers llama.cpp's web UI as if it were llama-server, but runs the model in the browser.
+// Each conversation keeps the birth chart it was started with.
+
+(() => {
+  const realFetch = window.fetch.bind(window);
+  const base = new URL('.', document.baseURI);
+  const llm = import(new URL('js/llm.js', base).href);
+  const NAME = 'Astrology Chat';
+  const CHARTS = 'astrology-chat:charts';
+  const PENDING = 'astrology-chat:pending';
+
+  const read = (key, fallback) => {
+    try {
+      return JSON.parse(localStorage.getItem(key)) ?? fallback;
+    } catch {
+      return fallback;
+    }
+  };
+  const write = (key, value) => localStorage.setItem(key, JSON.stringify(value));
+
+  const json = (data, status = 200) => new Response(JSON.stringify(data), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+  const error = (message, status) => json({ error: { code: status, message, type: 'invalid_request_error' } }, status);
+
+  const settings = {
+    alwaysShowSidebarOnDesktop: true,
+    enableDiscoverModels: false,
+    useHuggingFaceHub: false,
+    jsSandboxEnabled: false,
+    preEncodeConversation: false,
+    titleGenerationUseLLM: false,
+    titleGenerationUseFirstLine: true,
+    showBuildVersion: false,
+    temperature: 0.4,
+    max_tokens: 800,
+  };
+  const props = {
+    default_generation_settings: { params: { temperature: 0.4, top_k: 40, top_p: 0.9, n_predict: 800 }, n_ctx: 4096 },
+    total_slots: 1,
+    model_alias: NAME,
+    model_path: NAME,
+    modalities: { vision: false, video: false, audio: false },
+    endpoint_slots: true,
+    endpoint_props: false,
+    endpoint_metrics: false,
+    ui: true,
+    ui_settings: settings,
+    chat_template: '',
+    chat_template_caps: {},
+    build_info: 'wllama',
+    is_sleeping: false,
+    cors_proxy_enabled: false,
+  };
+  const models = {
+    object: 'list',
+    data: [{ id: NAME, object: 'model', aliases: [NAME], tags: [] }],
+    models: [{ name: NAME, model: NAME, capabilities: ['completion'] }],
+  };
+
+  // The UI tags each streaming request with "<conversation id>" or "<conversation id>::<model>".
+  function chartFor(headers) {
+    const id = new Headers(headers).get('X-Conversation-Id')?.split('::')[0];
+    const charts = read(CHARTS, {});
+    if (id && charts[id]) return charts[id];
+    const pending = read(PENDING, null);
+    if (!pending) return null;
+    if (id) {
+      charts[id] = pending;
+      write(CHARTS, charts);
+      localStorage.removeItem(PENDING);
+    }
+    return pending;
+  }
+
+  async function complete(init) {
+    const body = JSON.parse(init.body);
+    const chart = chartFor(init.headers);
+    if (!chart) return error('Start a new chat and enter your birth details first.', 400);
+    const history = body.messages.filter((m) => m.role === 'user' || m.role === 'assistant');
+    const chunks = await (await llm).stream(chart.system, history, body, init.signal);
+    const encoder = new TextEncoder();
+    return new Response(new ReadableStream({
+      async start(controller) {
+        try {
+          for await (const chunk of chunks) controller.enqueue(encoder.encode(`data: ${JSON.stringify(chunk)}\n\n`));
+          controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+          controller.close();
+        } catch (e) {
+          controller.error(e);
+        }
+      },
+    }), { headers: { 'Content-Type': 'text/event-stream' } });
+  }
+
+  const routes = {
+    'GET /props': () => json(props),
+    'GET /v1/models': () => json(models),
+    'GET /models': () => json(models),
+    'GET /slots': () => json([{ id: 0, n_ctx: 4096, is_processing: false }]),
+    'GET /health': () => json({ status: 'ok' }),
+    'GET /v1/health': () => json({ status: 'ok' }),
+    'GET /tools': () => json([]),
+    'POST /tools': () => json([]),
+    'POST /v1/streams/lookup': () => json([]),
+    'POST /v1/chat/completions/control': () => json({}),
+    'POST /v1/chat/completions': (init) => complete(init),
+  };
+
+  window.fetch = async (input, init = {}) => {
+    const url = new URL(typeof input === 'string' ? input : input.url, document.baseURI);
+    if (url.origin !== location.origin || !url.pathname.startsWith(base.pathname)) return realFetch(input, init);
+    const path = `/${url.pathname.slice(base.pathname.length)}`;
+    const route = routes[`${(init.method || 'GET').toUpperCase()} ${path}`];
+    if (route) return route(init);
+    if (path.startsWith('/v1/') || path.startsWith('/models/')) return error('Not available in the browser.', 404);
+    return realFetch(input, init);
+  };
+
+  // Used by the birth details card: the next new conversation gets this chart.
+  window.astrology = {
+    llm,
+    start(chart) {
+      write(PENDING, chart);
+    },
+  };
+})();
