@@ -1,10 +1,9 @@
 // The birth details card inside llama.cpp's new-chat screen. Sending unlocks once the chart is set
 // and the model is ready; saved chats open ready, with the model loading from the browser cache.
 
-import { buildChart, transits } from './chart.js';
 import { chartSvg, facts } from './chart-view.js';
-import { chartContext, formatBorn, systemPrompt } from './context.js';
-import { localToUtc, searchPlaces } from './geo.js';
+import { searchPlaces } from './geo.js';
+import { session } from './session.js';
 
 const DETAILS = 'astrology-chat:details';
 const { llm, start } = window.astrology;
@@ -23,6 +22,10 @@ card.innerHTML = `
       </label>
       <label>Date of birth<input name="date" type="date" min="1902-01-01" required></label>
       <label>Time of birth<input name="time" type="time" required></label>
+      <label class="astro-place astro-wide">Where are you today? <span>(for today's timings)</span>
+        <input name="here" placeholder="Start typing a city" required>
+        <ul role="listbox"></ul>
+      </label>
     </div>
     <p class="astro-error" role="alert"></p>
     <button type="submit">Get started</button>
@@ -43,20 +46,73 @@ document.body.append(banner);
 
 const $ = (selector) => card.querySelector(selector);
 const form = $('form');
-const placeInput = form.elements.place;
-const placeList = $('.astro-place ul');
 const error = $('.astro-error');
 const chart = $('.astro-chart');
 const status = $('.astro-status');
 const bar = $('.astro-bar');
 
-let place = null;
-let searching = null;
-let timer = null;
 let route = null;
-let session = 0;
+let sessionId = 0;
 
 const setReady = (ready) => document.documentElement.classList.toggle('astro-ready', ready);
+
+// A city box with suggestions from the geocoder; the chosen place is kept on the input.
+function placeField(input) {
+  const list = input.nextElementSibling;
+  let searching = null;
+  let timer = null;
+  const field = {
+    value: null,
+    set(place) {
+      field.value = place;
+      input.value = place?.label ?? '';
+      list.replaceChildren();
+    },
+    choose(place) {
+      field.set(place);
+      field.onchoose?.(place);
+    },
+  };
+  input.addEventListener('input', () => {
+    field.value = null;
+    clearTimeout(timer);
+    const query = input.value.trim();
+    if (query.length < 2) {
+      list.replaceChildren();
+      return;
+    }
+    timer = setTimeout(async () => {
+      searching?.abort();
+      searching = new AbortController();
+      try {
+        const results = await searchPlaces(query, searching.signal);
+        list.replaceChildren(...results.map((r) => {
+          const li = document.createElement('li');
+          li.textContent = r.label;
+          li.tabIndex = 0;
+          li.setAttribute('role', 'option');
+          li.addEventListener('click', () => field.choose(r));
+          li.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              field.choose(r);
+            }
+          });
+          return li;
+        }));
+      } catch (e) {
+        if (e.name !== 'AbortError') list.replaceChildren();
+      }
+    }, 300);
+  });
+  return field;
+}
+
+const birthplace = placeField(form.elements.place);
+const here = placeField(form.elements.here);
+birthplace.onchoose = (place) => {
+  if (!here.value) here.set(place);
+};
 
 function fill() {
   let saved = null;
@@ -66,17 +122,17 @@ function fill() {
     saved = null;
   }
   form.reset();
-  place = saved?.place ?? null;
+  birthplace.set(saved?.place ?? null);
+  here.set(saved?.here ?? saved?.place ?? null);
   if (saved) {
     form.elements.name.value = saved.name;
     form.elements.date.value = saved.date;
     form.elements.time.value = saved.time;
-    placeInput.value = saved.place.label;
   }
 }
 
 function showForm() {
-  session += 1;
+  sessionId += 1;
   setReady(false);
   fill();
   error.textContent = '';
@@ -91,74 +147,33 @@ function progressTo(fraction, text) {
   bar.firstElementChild.style.width = `${Math.round((fraction ?? 1) * 100)}%`;
 }
 
-placeInput.addEventListener('input', () => {
-  place = null;
-  clearTimeout(timer);
-  const query = placeInput.value.trim();
-  if (query.length < 2) {
-    placeList.replaceChildren();
-    return;
-  }
-  timer = setTimeout(async () => {
-    searching?.abort();
-    searching = new AbortController();
-    try {
-      const results = await searchPlaces(query, searching.signal);
-      placeList.replaceChildren(...results.map((r) => {
-        const li = document.createElement('li');
-        li.textContent = r.label;
-        li.tabIndex = 0;
-        li.setAttribute('role', 'option');
-        const choose = () => {
-          place = r;
-          placeInput.value = r.label;
-          placeList.replaceChildren();
-        };
-        li.addEventListener('click', choose);
-        li.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            choose();
-          }
-        });
-        return li;
-      }));
-    } catch (e) {
-      if (e.name !== 'AbortError') placeList.replaceChildren();
-    }
-  }, 300);
-});
-
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
   error.textContent = '';
-  if (!place) {
-    error.textContent = 'Please pick your birthplace from the list.';
+  if (!birthplace.value || !here.value) {
+    error.textContent = 'Please pick each city from the list.';
     return;
   }
   const { name, date, time } = Object.fromEntries(new FormData(form));
-  let born;
+  const details = { name: name.trim(), date, time, place: birthplace.value, here: here.value };
+  let current;
   try {
-    born = localToUtc(date, time, place.timezone);
+    current = session(details);
   } catch (e) {
     error.textContent = e.message;
     return;
   }
-  if (date < '1902-01-01' || born > new Date()) {
+  if (date < '1902-01-01' || current.chart.birth.date > new Date()) {
     error.textContent = 'Please enter a birth date between 1902 and today.';
     return;
   }
 
-  const mine = session;
-  localStorage.setItem(DETAILS, JSON.stringify({ name: name.trim(), date, time, place }));
-  const birth = buildChart({ date: born, latitude: place.latitude, longitude: place.longitude });
-  const now = transits(birth, new Date());
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const system = systemPrompt(chartContext(birth, now, { name: name.trim(), born: formatBorn(date, time), place: place.label }, timeZone));
-  start({ system, name: name.trim() });
+  const run = sessionId;
+  localStorage.setItem(DETAILS, JSON.stringify(details));
+  start(details);
 
-  $('.astro-kundli').replaceChildren(chartSvg(birth));
-  $('.astro-facts').replaceChildren(facts(birth, now));
+  $('.astro-kundli').replaceChildren(chartSvg(current.chart));
+  $('.astro-facts').replaceChildren(facts(current.chart, current.now));
   form.hidden = true;
   chart.hidden = false;
   card.classList.add('astro-started');
@@ -168,8 +183,8 @@ form.addEventListener('submit', async (event) => {
     const size = Math.round((await model.info).bytes / 1e6);
     await model.load((f) => progressTo(f, f < 1 ? `Downloading the AI: ${Math.round(f * 100)}% of ${size} MB. This happens only once.` : 'Loading the AI…'));
     progressTo(null, 'Reading your chart…');
-    await model.prepare(system);
-    if (mine !== session) return;
+    await model.prepare(current.system);
+    if (run !== sessionId) return;
     progressTo(1, 'Ready. Ask your first question below.');
     setReady(true);
     document.querySelector('.conversation-chat-form textarea')?.focus();

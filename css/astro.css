@@ -47,6 +47,7 @@ html.astro-new .chat-screen > div:has(> .chat-screen-form-wrapper) { translate: 
 .astro-card input:focus { outline: 2px solid var(--ring); outline-offset: 1px; }
 
 .astro-place { position: relative; }
+.astro-wide { grid-column: 1 / -1; }
 .astro-place ul {
   position: absolute;
   z-index: 10;

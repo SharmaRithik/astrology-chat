@@ -93,8 +93,59 @@ function yogaLines(yogas) {
   return [...byName].map(([name, details]) => `${name}: ${details.join('; ')}`);
 }
 
+// Clock times in one zone, rounded to the minute, marking times after midnight as "next day".
+function clock(timeZone, base) {
+  const format = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const dayOf = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
+  const round = (date) => new Date(Math.round(date.getTime() / 60000) * 60000);
+  const later = (date) => dayOf.format(round(date)) !== dayOf.format(base);
+  const time = (date) => `${format.format(round(date))}${later(date) ? ' next day' : ''}`;
+  const range = (a, b) => `${format.format(round(a))}-${time(b)}`;
+  return { time, range };
+}
+
+// Good choghadiya periods with Rahu Kaal, Yamaganda and Gulika cut out, joined where they touch.
+function goodTimes(day) {
+  let windows = day.choghadiya.filter((c) => c.quality === 'good').map((c) => ({ start: +c.start, end: +c.end, names: [c.name] }));
+  for (const bad of day.avoid) {
+    windows = windows.flatMap((w) => {
+      if (+bad.end <= w.start || +bad.start >= w.end) return [w];
+      return [{ ...w, end: +bad.start }, { ...w, start: +bad.end }].filter((x) => x.end - x.start >= 10 * 60000);
+    });
+  }
+  return windows.reduce((out, w) => {
+    const last = out.at(-1);
+    if (last && Math.abs(last.end - w.start) < 60000) {
+      last.end = w.end;
+      last.names = [...new Set([...last.names, ...w.names])];
+    } else {
+      out.push({ ...w });
+    }
+    return out;
+  }, []);
+}
+
+function todayLines(day, place, timeZone) {
+  const { time: t, range } = clock(timeZone, day.sunrise);
+  const spans = (list, describe) => list.map((p, i) => `${describe(p)}${p.until ? ` until ${t(p.until)}` : i ? '' : ' all day'}`).join(', then ');
+  const bad = day.choghadiya.filter((c) => c.quality === 'avoid').map((c) => `${range(c.start, c.end)} ${c.name}`);
+  const windows = goodTimes(day);
+  if (day.abhijit) windows.push({ start: +day.abhijit.start, end: +day.abhijit.end, names: ['Abhijit muhurta'] });
+  const good = windows.sort((a, b) => a.start - b.start).map((w) => `${range(new Date(w.start), new Date(w.end))} (${w.names.join(', ')})`);
+  return [
+    `TODAY (${day.weekday} ${calendar(timeZone).day(day.sunrise)} at ${place}, times in ${timeZone}; the day runs from sunrise to the next sunrise)`,
+    `Sunrise ${t(day.sunrise)}, sunset ${t(day.sunset)}, next sunrise ${t(day.next)}`,
+    `Tithi: ${spans(day.tithi, (p) => p.name)}`,
+    `Moon: ${spans(day.signs, (p) => `${SIGNS[p.sign]}, ${ordinal(p.fromLagna)} from Lagna, ${ordinal(p.fromMoon)} from your Moon (${p.good ? 'good' : 'weak'} for you)`)}`,
+    `Nakshatra: ${spans(day.nakshatras, (p) => `${NAKSHATRAS[p.nakshatra]} (Tara ${p.tara.name}, ${p.tara.good ? 'good' : 'not good'})`)}`,
+    `Avoid: ${day.avoid.map((w) => `${w.name} ${range(w.start, w.end)}`).join(', ')}; choghadiya to avoid ${bad.join(', ')}`,
+    `Good times: ${good.join(', ')}`,
+  ];
+}
+
 // info: { name, born, place } as the person typed them.
-export function chartContext(chart, now, info, timeZone = 'UTC') {
+// options.today: the result of today() for options.place, the person's current city.
+export function chartContext(chart, now, info, { timeZone = 'UTC', today = null, place = '' } = {}) {
   const cal = calendar(timeZone);
   const { ascendant: asc, planets } = chart;
   const moon = planets.Moon;
@@ -140,6 +191,7 @@ export function chartContext(chart, now, info, timeZone = 'UTC') {
     '',
     `TRANSITS (today ${cal.day(now.date)})`,
     ...transitLines(chart, now),
+    ...(today ? ['', ...todayLines(today, place, timeZone)] : []),
   ].filter((line) => line !== null).join('\n');
 }
 
@@ -152,6 +204,7 @@ How to read the chart:
 - Marriage: the 7th house, its lord, Venus, and the Navamsa (D9). Career: the 10th house, its lord, and the Dasamsa (D10).
 - Timing: the mahadasha lord sets the theme of the period, and the antardasha lord picks the sub-theme. Events come when the dasha lords rule or sit in the relevant house. A double transit of Jupiter and Saturn on a house switches that house on.
 - Sade Sati is Saturn passing the 12th, 1st and 2nd from the Moon. It brings pressure and growth, not only trouble.
+- Today: for questions about today, this week's plans or a good time for something, answer from the TODAY section. Quote its exact clock times: the Good times to use and the Avoid windows to skip, and say how the Moon and nakshatra suit the person today.
 
 How to answer:
 - Answer the question that was asked, using the specific placements that support it. Name the planets, houses and dasha periods you rely on.

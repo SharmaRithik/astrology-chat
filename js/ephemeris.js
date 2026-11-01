@@ -72,10 +72,15 @@ function ascendant(time, latitude, longitude) {
   return norm(asc / DEG - siderealShift(time));
 }
 
-const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+// One body's sidereal longitude at a JS Date, for searches that step through time.
+export function longitude(name, date) {
+  return siderealLongitude(name, Astronomy.MakeTime(date));
+}
 
-// The Vedic weekday (vara) runs from one sunrise to the next.
-export function weekday(date, latitude, longitude) {
+export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+// The sunrise that opened the Vedic day containing `date`, and the next one; null in polar day or night.
+export function sunrises(date, latitude, longitude) {
   const observer = new Astronomy.Observer(latitude, longitude, 0);
   let sunrise = null;
   let rise = Astronomy.SearchRiseSet(Astronomy.Body.Sun, observer, +1, Astronomy.MakeTime(date).AddDays(-1.5), 2);
@@ -83,7 +88,14 @@ export function weekday(date, latitude, longitude) {
     sunrise = rise;
     rise = Astronomy.SearchRiseSet(Astronomy.Body.Sun, observer, +1, rise.AddDays(0.01), 2);
   }
-  const start = sunrise ? sunrise.date : date;
+  if (!sunrise || !rise) return null;
+  const sunset = Astronomy.SearchRiseSet(Astronomy.Body.Sun, observer, -1, sunrise, 1);
+  return { sunrise: sunrise.date, sunset: sunset?.date ?? null, next: rise.date };
+}
+
+// The Vedic weekday (vara) runs from one sunrise to the next.
+export function weekday(date, latitude, longitude) {
+  const start = sunrises(date, latitude, longitude)?.sunrise ?? date;
   return WEEKDAYS[new Date(start.getTime() + (longitude / 15) * 3600000).getUTCDay()];
 }
 

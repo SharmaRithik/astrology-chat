@@ -1,12 +1,13 @@
 // Answers llama.cpp's web UI as if it were llama-server, but runs the model in the browser.
-// Each conversation keeps the birth chart it was started with.
+// Each conversation keeps the birth details it was started with; its prompt is rebuilt for today.
 
 (() => {
   const realFetch = window.fetch.bind(window);
   const base = new URL('.', document.baseURI);
   const llm = import(new URL('js/llm.js', base).href);
+  const prompts = import(new URL('js/session.js', base).href);
   const NAME = 'Astrology Chat';
-  const CHARTS = 'astrology-chat:charts';
+  const CHATS = 'astrology-chat:chats';
   const PENDING = 'astrology-chat:pending';
 
   const read = (key, fallback) => {
@@ -60,15 +61,15 @@
   };
 
   // The UI tags each streaming request with "<conversation id>" or "<conversation id>::<model>".
-  function chartFor(headers) {
+  function detailsFor(headers) {
     const id = new Headers(headers).get('X-Conversation-Id')?.split('::')[0];
-    const charts = read(CHARTS, {});
-    if (id && charts[id]) return charts[id];
+    const chats = read(CHATS, {});
+    if (id && chats[id]) return chats[id];
     const pending = read(PENDING, null);
-    if (!pending) return null;
+    if (!pending?.date) return null;
     if (id) {
-      charts[id] = pending;
-      write(CHARTS, charts);
+      chats[id] = pending;
+      write(CHATS, chats);
       localStorage.removeItem(PENDING);
     }
     return pending;
@@ -76,10 +77,11 @@
 
   async function complete(init) {
     const body = JSON.parse(init.body);
-    const chart = chartFor(init.headers);
-    if (!chart) return error('Start a new chat and enter your birth details first.', 400);
+    const details = detailsFor(init.headers);
+    if (!details) return error('Start a new chat and enter your birth details first.', 400);
+    const { system } = (await prompts).session(details);
     const history = body.messages.filter((m) => m.role === 'user' || m.role === 'assistant');
-    const chunks = await (await llm).stream(chart.system, history, body, init.signal);
+    const chunks = await (await llm).stream(system, history, body, init.signal);
     const encoder = new TextEncoder();
     return new Response(new ReadableStream({
       async start(controller) {
@@ -118,11 +120,11 @@
     return realFetch(input, init);
   };
 
-  // Used by the birth details card: the next new conversation gets this chart.
+  // Used by the birth details card: the next new conversation gets these details.
   window.astrology = {
     llm,
-    start(chart) {
-      write(PENDING, chart);
+    start(details) {
+      write(PENDING, details);
     },
   };
 })();
