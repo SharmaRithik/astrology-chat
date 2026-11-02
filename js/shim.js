@@ -46,7 +46,7 @@
     max_tokens: 800,
   };
   const props = {
-    default_generation_settings: { params: { temperature: 0.4, top_k: 40, top_p: 0.9, n_predict: 800 }, n_ctx: 4096 },
+    default_generation_settings: { params: { temperature: 0.4, top_k: 40, top_p: 0.9, n_predict: 800 }, n_ctx: 8192 },
     total_slots: 1,
     model_alias: NAME,
     model_path: NAME,
@@ -108,7 +108,7 @@
     'GET /props': () => json(props),
     'GET /v1/models': () => json(models),
     'GET /models': () => json(models),
-    'GET /slots': () => json([{ id: 0, n_ctx: 4096, is_processing: false }]),
+    'GET /slots': () => json([{ id: 0, n_ctx: 8192, is_processing: false }]),
     'GET /health': () => json({ status: 'ok' }),
     'GET /v1/health': () => json({ status: 'ok' }),
     'GET /tools': () => json([]),

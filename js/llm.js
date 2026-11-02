@@ -4,9 +4,9 @@ import { Wllama } from '@wllama/wllama';
 
 const MODEL_DIR = new URL('../model/', import.meta.url);
 const WASM_URL = new URL('../vendor/wllama/wllama.wasm', import.meta.url).href;
-const CONTEXT_SIZE = 4096;
+const CONTEXT_SIZE = 8192;
 const MAX_TOKENS = 800;
-const HISTORY_TURNS = 6;
+const HISTORY_TURNS = 10;
 
 // model/model.json is written at build time: { name, bytes, files }.
 export const info = fetch(new URL('model.json', MODEL_DIR)).then((r) => r.json());

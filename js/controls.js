@@ -40,6 +40,16 @@ panel.addEventListener('click', () => {
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', code: 'KeyB', ctrlKey: true, metaKey: true, bubbles: true }));
 });
 
+// Left of the chat tab names when tabs are showing, otherwise beside the logo.
+const TABS = 'nav[aria-label="Open conversations"]';
+function placePanel() {
+  const tabs = document.querySelector(TABS);
+  const box = tabs?.getBoundingClientRect();
+  const showing = Boolean(box?.width);
+  document.documentElement.classList.toggle('astro-tabs', showing);
+  panel.style.left = showing ? `${box.left + 4}px` : '';
+}
+
 const note = document.createElement('p');
 note.className = 'astro-disclaimer';
 note.textContent = 'AI can make mistakes. Treat it as guidance, not fact.';
@@ -52,12 +62,16 @@ function mount() {
 document.body.append(theme, panel);
 paint();
 let queued = false;
-new MutationObserver(() => {
+const update = () => {
   if (queued) return;
   queued = true;
   requestAnimationFrame(() => {
     queued = false;
     mount();
+    placePanel();
   });
-}).observe(document.body, { childList: true, subtree: true });
-mount();
+};
+new MutationObserver(update).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+window.addEventListener('resize', update);
+document.addEventListener('transitionend', update, true);
+update();
