@@ -6,7 +6,9 @@ const MODEL_DIR = new URL('../model/', import.meta.url);
 const WASM_URL = new URL('../vendor/wllama/wllama.wasm', import.meta.url).href;
 const CONTEXT_SIZE = 8192;
 const MAX_TOKENS = 800;
-const HISTORY_TURNS = 10;
+
+// Qwen's recommended sampling without thinking; the presence penalty keeps answers from looping.
+export const SAMPLING = { temperature: 0.7, top_p: 0.8, top_k: 20, presence_penalty: 1.5 };
 
 // model/model.json is written at build time: { name, bytes, files }.
 export const info = fetch(new URL('model.json', MODEL_DIR)).then((r) => r.json());
@@ -40,16 +42,14 @@ export async function prepare(system) {
   });
 }
 
-// Past HISTORY_TURNS the oldest turns drop off, so only the system prompt stays cached.
+// history: the few messages turn.js keeps. The system prompt stays cached between messages.
 export async function stream(system, history, options, signal) {
   await load();
   return wllama.createChatCompletion({
-    messages: [{ role: 'system', content: system }, ...history.slice(-HISTORY_TURNS * 2)],
+    messages: [{ role: 'system', content: system }, ...history],
     stream: true,
     max_tokens: Math.min(options.max_tokens ?? MAX_TOKENS, MAX_TOKENS),
-    temperature: options.temperature ?? 0.4,
-    top_p: options.top_p ?? 0.9,
-    top_k: options.top_k ?? 40,
+    ...SAMPLING,
     abortSignal: signal,
   });
 }

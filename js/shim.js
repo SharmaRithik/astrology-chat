@@ -42,11 +42,14 @@
     titleGenerationUseLLM: false,
     titleGenerationUseFirstLine: true,
     showBuildVersion: false,
-    temperature: 0.4,
+    temperature: 0.7,
+    top_p: 0.8,
+    top_k: 20,
+    presence_penalty: 1.5,
     max_tokens: 800,
   };
   const props = {
-    default_generation_settings: { params: { temperature: 0.4, top_k: 40, top_p: 0.9, n_predict: 800 }, n_ctx: 8192 },
+    default_generation_settings: { params: { temperature: 0.7, top_k: 20, top_p: 0.8, presence_penalty: 1.5, n_predict: 800 }, n_ctx: 8192 },
     total_slots: 1,
     model_alias: NAME,
     model_path: NAME,
