@@ -143,9 +143,17 @@ function todayLines(day, place, timeZone) {
   ];
 }
 
+// The current date and time, last in the prompt so the chart above it stays cached between messages.
+function nowLine(date, place, timeZone) {
+  const day = new Intl.DateTimeFormat('en-GB', { timeZone, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(date);
+  const time = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(date);
+  return `NOW: ${day}, ${time} in ${place} (${timeZone}). This is today's date and the current time. The birth date above is not today.`;
+}
+
 // info: { name, born, place } as the person typed them.
 // options.today: the result of today() for options.place, the person's current city.
-export function chartContext(chart, now, info, { timeZone = 'UTC', today = null, place = '' } = {}) {
+// options.at: the moment of the question, stated at the end of the prompt.
+export function chartContext(chart, now, info, { timeZone = 'UTC', today = null, place = '', at = null } = {}) {
   const cal = calendar(timeZone);
   const { ascendant: asc, planets } = chart;
   const moon = planets.Moon;
@@ -192,6 +200,7 @@ export function chartContext(chart, now, info, { timeZone = 'UTC', today = null,
     `TRANSITS (today ${cal.day(now.date)})`,
     ...transitLines(chart, now),
     ...(today ? ['', ...todayLines(today, place, timeZone)] : []),
+    ...(at ? ['', nowLine(at, place, timeZone)] : []),
   ].filter((line) => line !== null).join('\n');
 }
 

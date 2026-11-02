@@ -110,9 +110,25 @@ function placeField(input) {
 
 const birthplace = placeField(form.elements.place);
 const here = placeField(form.elements.here);
-birthplace.onchoose = (place) => {
-  if (!here.value) here.set(place);
-};
+const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+// The city named in the device's time zone (America/Los_Angeles -> Los Angeles), found with the geocoder.
+let zoneCity = null;
+async function cityOfZone() {
+  zoneCity ||= searchPlaces(deviceZone.split('/').pop().replaceAll('_', ' '))
+    .then((places) => places.find((p) => p.timezone === deviceZone) ?? null)
+    .catch(() => null);
+  return zoneCity;
+}
+
+// Where the person is today: the birthplace if it shares the device's time zone, else the zone's city.
+async function guessHere() {
+  if (here.value) return;
+  const born = birthplace.value;
+  const guess = born && born.timezone === deviceZone ? born : (await cityOfZone()) ?? born;
+  if (!here.value && guess) here.set(guess);
+}
+birthplace.onchoose = () => guessHere();
 
 function fill() {
   let saved = null;
@@ -123,7 +139,8 @@ function fill() {
   }
   form.reset();
   birthplace.set(saved?.place ?? null);
-  here.set(saved?.here ?? saved?.place ?? null);
+  here.set(saved?.here ?? null);
+  guessHere();
   if (saved) {
     form.elements.name.value = saved.name;
     form.elements.date.value = saved.date;

@@ -2,8 +2,16 @@
 
 import { buildChart, transits } from './chart.js';
 import { chartContext, formatBorn, systemPrompt } from './context.js';
+import { sunrises } from './ephemeris.js';
 import { localToUtc } from './geo.js';
 import { today } from './today.js';
+
+// Before sunrise, "today" means the calendar date, so use the panchang day that begins at this morning's sunrise.
+function dayFor(now, here) {
+  const sun = sunrises(now, here.latitude, here.longitude);
+  const date = new Intl.DateTimeFormat('en-CA', { timeZone: here.timezone });
+  return sun && date.format(sun.next) === date.format(now) ? new Date(sun.next.getTime() + 60000) : now;
+}
 
 // details: { name, date, time, place, here }, where place is the birthplace and here the current city.
 export function session(details, now = new Date()) {
@@ -14,11 +22,12 @@ export function session(details, now = new Date()) {
     longitude: place.longitude,
   });
   const moment = transits(chart, now);
-  const day = today(chart, now, here);
+  const day = today(chart, dayFor(now, here), here);
   const context = chartContext(chart, moment, { name, born: formatBorn(date, time), place: place.label }, {
     timeZone: here.timezone,
     today: day,
     place: here.label,
+    at: now,
   });
   return { chart, now: moment, day, system: systemPrompt(context) };
 }
