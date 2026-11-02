@@ -133,7 +133,7 @@ function todayLines(day, place, timeZone) {
   if (day.abhijit) windows.push({ start: +day.abhijit.start, end: +day.abhijit.end, names: ['Abhijit muhurta'] });
   const good = windows.sort((a, b) => a.start - b.start).map((w) => `${range(new Date(w.start), new Date(w.end))} (${w.names.join(', ')})`);
   return [
-    `TODAY (${day.weekday} ${calendar(timeZone).day(day.sunrise)} at ${place}, times in ${timeZone}; the day runs from sunrise to the next sunrise)`,
+    `TODAY (${day.weekday} ${calendar(day.zone ?? timeZone).day(day.sunrise)} at ${place}, times in ${timeZone}; the day runs from sunrise to the next sunrise)`,
     `Sunrise ${t(day.sunrise)}, sunset ${t(day.sunset)}, next sunrise ${t(day.next)}`,
     `Tithi: ${spans(day.tithi, (p) => p.name)}`,
     `Moon: ${spans(day.signs, (p) => `${SIGNS[p.sign]}, ${ordinal(p.fromLagna)} from Lagna, ${ordinal(p.fromMoon)} from your Moon (${p.good ? 'good' : 'weak'} for you)`)}`,
@@ -144,10 +144,10 @@ function todayLines(day, place, timeZone) {
 }
 
 // The current date and time, last in the prompt so the chart above it stays cached between messages.
-function nowLine(date, place, timeZone) {
+function nowLine(date, timeZone) {
   const day = new Intl.DateTimeFormat('en-GB', { timeZone, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(date);
   const time = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(date);
-  return `NOW: ${day}, ${time} in ${place} (${timeZone}). This is today's date and the current time. The birth date above is not today.`;
+  return `NOW: ${day}, ${time}, the person's local time (${timeZone}). This is today's date and the current time. The birth date above is not today.`;
 }
 
 // info: { name, born, place } as the person typed them.
@@ -200,7 +200,7 @@ export function chartContext(chart, now, info, { timeZone = 'UTC', today = null,
     `TRANSITS (today ${cal.day(now.date)})`,
     ...transitLines(chart, now),
     ...(today ? ['', ...todayLines(today, place, timeZone)] : []),
-    ...(at ? ['', nowLine(at, place, timeZone)] : []),
+    ...(at ? ['', nowLine(at, timeZone)] : []),
   ].filter((line) => line !== null).join('\n');
 }
 

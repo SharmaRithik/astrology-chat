@@ -65,7 +65,7 @@ export function tara(birthNakshatra, nakshatra) {
   return { name, good: GOOD_TARAS.includes(name) };
 }
 
-// place: { latitude, longitude }. Returns null where the Sun does not rise or set.
+// place: { latitude, longitude, timezone }. Returns null where the Sun does not rise or set.
 export function today(chart, date, place) {
   const sun = sunrises(date, place.latitude, place.longitude);
   if (!sun?.sunset) return null;
@@ -86,6 +86,7 @@ export function today(chart, date, place) {
   const start = DAY_START[day];
 
   return {
+    zone: place.timezone ?? null,
     weekday: WEEKDAYS[day],
     sunrise,
     sunset,
