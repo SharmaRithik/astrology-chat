@@ -38,6 +38,15 @@ cp "$MODULES/coi-serviceworker/coi-serviceworker.min.js" "$OUT/sw.js"
 awk -v snippet="$ROOT/scripts/head.html" '{ print } /<head>/ && !done { while ((getline line < snippet) > 0) print line; done = 1 }' \
   "$OUT/index.html" > "$OUT/index.tmp" && mv "$OUT/index.tmp" "$OUT/index.html"
 
+# The app's name when installed.
+node -e '
+  const fs = require("fs");
+  const file = process.argv[1];
+  const manifest = JSON.parse(fs.readFileSync(file, "utf8"));
+  Object.assign(manifest, { name: "Astrology Chat", short_name: "Astrology Chat", description: "Ask questions about your Vedic birth chart." });
+  fs.writeFileSync(file, JSON.stringify(manifest));
+' "$OUT/manifest.webmanifest"
+
 mkdir -p "$OUT/vendor/wllama" "$OUT/model"
 cp -r "$ROOT/js" "$ROOT/css" "$OUT/"
 cp "$MODULES/astronomy-engine/esm/astronomy.js" "$OUT/vendor/"
