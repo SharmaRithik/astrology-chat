@@ -6,7 +6,7 @@ import { HOUSE_TOPICS, NAKSHATRAS, PLANETS, SIGNS } from './rules.js';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 // Dates are shown in the reader's time zone; the bench and training data use UTC.
-function calendar(timeZone) {
+export function calendar(timeZone) {
   const format = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: 'numeric', day: 'numeric' });
   const parts = (date) => Object.fromEntries(format.formatToParts(date).map((p) => [p.type, Number(p.value)]));
   return {
@@ -16,7 +16,7 @@ function calendar(timeZone) {
   };
 }
 const deg = (x) => `${x.toFixed(1)}°`;
-const ordinal = (n) => `${n}${(n % 100 >= 11 && n % 100 <= 13) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th')}`;
+export const ordinal = (n) => `${n}${(n % 100 >= 11 && n % 100 <= 13) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th')}`;
 const list = (items) => (items.length ? items.join(', ') : 'none');
 
 // "1998-08-15", "19:45" -> "15 Aug 1998, 19:45"
@@ -94,7 +94,7 @@ function yogaLines(yogas) {
 }
 
 // Clock times in one zone, rounded to the minute, marking times after midnight as "next day".
-function clock(timeZone, base) {
+export function clock(timeZone, base) {
   const format = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   const dayOf = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
   const round = (date) => new Date(Math.round(date.getTime() / 60000) * 60000);
@@ -125,7 +125,8 @@ export function goodTimes(day) {
   }, []);
 }
 
-function todayLines(day, place, timeZone) {
+// title is TODAY, or a label for another day the person asked about.
+export function dayLines(day, place, timeZone, title = 'TODAY') {
   const { time: t, range } = clock(timeZone, day.sunrise);
   const spans = (list, describe) => list.map((p, i) => `${describe(p)}${p.until ? ` until ${t(p.until)}` : i ? '' : ' all day'}`).join(', then ');
   const bad = day.choghadiya.filter((c) => c.quality === 'avoid').map((c) => `${range(c.start, c.end)} ${c.name}`);
@@ -133,7 +134,7 @@ function todayLines(day, place, timeZone) {
   if (day.abhijit) windows.push({ start: +day.abhijit.start, end: +day.abhijit.end, names: ['Abhijit muhurta'] });
   const good = windows.sort((a, b) => a.start - b.start).map((w) => `${range(new Date(w.start), new Date(w.end))} (${w.names.join(', ')})`);
   return [
-    `TODAY (${day.weekday} ${calendar(day.zone ?? timeZone).day(day.sunrise)} at ${place}, times in ${timeZone}; the day runs from sunrise to the next sunrise)`,
+    `${title} (${day.weekday} ${calendar(day.zone ?? timeZone).day(day.sunrise)} at ${place}, times in ${timeZone}; the day runs from sunrise to the next sunrise)`,
     `Sunrise ${t(day.sunrise)}, sunset ${t(day.sunset)}, next sunrise ${t(day.next)}`,
     `Tithi: ${spans(day.tithi, (p) => p.name)}`,
     `Moon: ${spans(day.signs, (p) => `${SIGNS[p.sign]}, ${ordinal(p.fromLagna)} from Lagna, ${ordinal(p.fromMoon)} from your Moon (${p.good ? 'good' : 'weak'} for you)`)}`,
@@ -141,6 +142,17 @@ function todayLines(day, place, timeZone) {
     `Avoid: ${day.avoid.map((w) => `${w.name} ${range(w.start, w.end)}`).join(', ')}; choghadiya to avoid ${bad.join(', ')}`,
     `Good times: ${good.join(', ')}`,
   ];
+}
+
+// Where the planets are on the day asked about, as seen from this chart.
+function askedTransits(chart, moment) {
+  const { mahadasha: md, antardasha: ad, pratyantardasha: pd } = moment.dasha;
+  const lines = PLANETS.map((name) => {
+    const t = moment.planets[name];
+    return `${name} that day: ${SIGNS[t.sign]}, ${ordinal(t.fromLagna)} from Lagna, ${ordinal(t.fromMoon)} from Moon, ${t.sav} points`;
+  });
+  if (md) lines.push(`Dasha that day: ${md.lord} mahadasha, ${ad.lord} antardasha, ${pd.lord} pratyantardasha`);
+  return lines;
 }
 
 // The current date and time, last in the prompt so the chart above it stays cached between messages.
@@ -153,7 +165,8 @@ function nowLine(date, timeZone) {
 // info: { name, born, place } as the person typed them.
 // options.today: the result of today() for options.place, the person's current city.
 // options.at: the moment of the question, stated at the end of the prompt.
-export function chartContext(chart, now, info, { timeZone = 'UTC', today = null, place = '', at = null } = {}) {
+// options.asked: { day, moment } for another day the question is about; it takes the place of TODAY.
+export function chartContext(chart, now, info, { timeZone = 'UTC', today = null, place = '', at = null, asked = null } = {}) {
   const cal = calendar(timeZone);
   const { ascendant: asc, planets } = chart;
   const moon = planets.Moon;
@@ -199,7 +212,8 @@ export function chartContext(chart, now, info, { timeZone = 'UTC', today = null,
     '',
     `TRANSITS (today ${cal.day(now.date)})`,
     ...transitLines(chart, now),
-    ...(today ? ['', ...todayLines(today, place, timeZone)] : []),
+    ...(today && !asked ? ['', ...dayLines(today, place, timeZone)] : []),
+    ...(asked ? ['', ...dayLines(asked.day, place, timeZone, 'DAY ASKED ABOUT'), ...askedTransits(chart, asked.moment)] : []),
     ...(at ? ['', nowLine(at, timeZone)] : []),
   ].filter((line) => line !== null).join('\n');
 }

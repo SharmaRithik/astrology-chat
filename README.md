@@ -10,14 +10,21 @@ Enter your birth date, time and place, press Get started, and chat about your ch
 
 1. **Chart.** The planets are computed in the browser with [Astronomy Engine](https://github.com/cosinekitty/astronomy), using the Parashari system: Lahiri ayanamsa, whole-sign houses and mean nodes. From them come the D1, D9 and D10 charts, dignity, combustion, ashtakavarga, Vimshottari dasha, yogas and today's transits. Positions match Swiss Ephemeris to under half an arcminute for 1902 to today.
 2. **Chat.** The site is llama.cpp's own web UI, unmodified. A small script answers the requests it would send to `llama-server` and runs the model with [wllama](https://github.com/ngxson/wllama) (llama.cpp compiled to WebAssembly, on the GPU through WebGPU when available). Each conversation keeps the chart it was started with, written out as plain text in its system prompt.
-3. **Caching.** The model downloads once and stays in the browser. Conversations are kept by the UI, and the last birth details are remembered.
+3. **Day reports.** When a question asks about a day ("How will tomorrow be?", "kal ka din kaisa rahega?", "a good time on 15 Nov?"), the reply opens with a report built in code for that date and your current city: good times, Rahu Kaal, tithi, nakshatra and where each planet stands for you. The model then explains it.
+4. **Caching.** The model downloads once and stays in the browser. Conversations are kept by the UI, and the last birth details are remembered.
 
 ## Layout
 
 ```
 js/shim.js            answers the UI's server requests and runs the model in the browser
 js/details.js         the birth details card on the new-chat screen
+js/controls.js        the day and night switch, and the note under the message box
 js/llm.js             loading the model and streaming answers
+js/turn.js            one reply: its prompt, and a day report when the question is about a day
+js/session.js         a conversation's chart and prompt, rebuilt for the current moment
+js/dates.js           the day a question is about (today, kal, Friday, 15 Nov, ...)
+js/report.js          the day report: times, panchang and transits for one date
+js/today.js           sunrise, tithi, nakshatra, Rahu Kaal and choghadiya for one day
 js/ephemeris.js       sidereal positions of the grahas and the ascendant
 js/chart.js           houses, divisional charts, strength, dasha, yogas, transits
 js/rules.js           Parashari tables

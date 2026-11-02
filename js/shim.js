@@ -5,7 +5,7 @@
   const realFetch = window.fetch.bind(window);
   const base = new URL('.', document.baseURI);
   const llm = import(new URL('js/llm.js', base).href);
-  const prompts = import(new URL('js/session.js', base).href);
+  const turns = import(new URL('js/turn.js', base).href);
   const NAME = 'Astrology Chat';
   const CHATS = 'astrology-chat:chats';
   const PENDING = 'astrology-chat:pending';
@@ -87,14 +87,21 @@
     const body = JSON.parse(init.body);
     const details = detailsFor(init.headers);
     if (!details) return error('Start a new chat and enter your birth details first.', 400);
-    const { system } = (await prompts).session(details);
-    const history = body.messages.filter((m) => m.role === 'user' || m.role === 'assistant');
-    const chunks = await (await llm).stream(system, history, body, init.signal);
+    const { system, history, report } = (await turns).turn(details, body.messages);
     const encoder = new TextEncoder();
+    const send = (controller, chunk) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(chunk)}\n\n`));
     return new Response(new ReadableStream({
       async start(controller) {
         try {
-          for await (const chunk of chunks) controller.enqueue(encoder.encode(`data: ${JSON.stringify(chunk)}\n\n`));
+          // The day report comes first, while the model reads the prompt.
+          if (report) {
+            send(controller, {
+              id: 'report', object: 'chat.completion.chunk', created: Math.floor(Date.now() / 1000), model: NAME,
+              choices: [{ index: 0, delta: { role: 'assistant', content: report }, finish_reason: null }],
+            });
+          }
+          const chunks = await (await llm).stream(system, history, body, init.signal);
+          for await (const chunk of chunks) send(controller, chunk);
           controller.enqueue(encoder.encode('data: [DONE]\n\n'));
           controller.close();
         } catch (e) {
