@@ -154,7 +154,5 @@ html.astro-new .chat-screen > div:has(> .chat-screen-form-wrapper) { translate: 
 .astro-control:hover { background: var(--accent); }
 .astro-control svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .astro-theme { right: 0.75rem; }
-.astro-panel { left: 3.75rem; }
-html.astro-tabs nav[aria-label='Open conversations'] { padding-left: 2.85rem !important; }
 
 .astro-disclaimer { margin: 0.4rem 0 0; text-align: center; font-size: 0.75rem; color: var(--muted-foreground); }
