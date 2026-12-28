@@ -73,3 +73,12 @@ test('a cancelled debilitation is marked and does not block a yoga', () => {
   }
   assert.ok(cancelled > 0);
 });
+
+test('Vipareeta Raja Yogas form when a dusthana lord sits in a dusthana', () => {
+  for (const chart of charts) {
+    for (const [house, name] of [[6, 'Harsha'], [8, 'Sarala'], [12, 'Vimala']]) {
+      const lord = chart.planets[SIGN_LORDS[(chart.ascendant.sign + house - 1) % 12]];
+      assert.equal(yogas(chart, name).length === 1, DUSTHANAS.includes(lord.house));
+    }
+  }
+});

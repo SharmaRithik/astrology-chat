@@ -233,6 +233,14 @@ function yogas(chart) {
     }
   }
 
+  // A dusthana lord in a dusthana turns loss into gain (Vipareeta Raja Yoga).
+  for (const [h, name] of [[6, 'Harsha'], [8, 'Sarala'], [12, 'Vimala']]) {
+    const lord = lordOf(chart, h);
+    if (DUSTHANAS.includes(planets[lord].house)) {
+      found.push({ name, detail: `${ordinal(h)} lord ${lord} in house ${planets[lord].house}, a Vipareeta Raja Yoga` });
+    }
+  }
+
   const lagnaLord = lordOf(chart, 1);
   const ninthLord = lordOf(chart, 9);
   const ninth = planets[ninthLord];
