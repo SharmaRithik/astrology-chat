@@ -7,6 +7,9 @@ const WASM_URL = new URL('../vendor/wllama/wllama.wasm', import.meta.url).href;
 const COMPAT_DIR = new URL('../vendor/wllama/compat/', import.meta.url);
 const CONTEXT_SIZE = 8192;
 const MAX_TOKENS = 800;
+// Without a GPU the model is slow and memory is tight. The chart prompt alone is about 3100 tokens.
+const CPU_CONTEXT_SIZE = 6144;
+const CPU_MAX_TOKENS = 400;
 
 // Qwen's recommended sampling without thinking; the presence penalty keeps answers from looping.
 export const SAMPLING = { temperature: 0.7, top_p: 0.8, top_k: 20, presence_penalty: 1.5 };
@@ -19,11 +22,18 @@ const wllama = new Wllama({ default: WASM_URL });
 wllama.setCompat({ worker: new URL('wllama.js', COMPAT_DIR).href, wasm: new URL('wllama.wasm', COMPAT_DIR).href });
 let loading = null;
 
+// Whether the model runs on the GPU. wllama cannot use WebGPU on Firefox without JSPI.
+export const gpu = (async () => {
+  const blocked = /Firefox\//.test(navigator.userAgent) && !WebAssembly.Suspending;
+  if (!navigator.gpu || blocked) return false;
+  return Boolean(await navigator.gpu.requestAdapter().catch(() => null));
+})();
+
 // Downloads once, then loads from the browser cache on later visits.
 export function load(onProgress = () => {}) {
-  loading ||= info
-    .then((m) => wllama.loadModelFromUrl(new URL(m.files[0], MODEL_DIR).href, {
-      n_ctx: CONTEXT_SIZE,
+  loading ||= Promise.all([info, gpu])
+    .then(([m, onGpu]) => wllama.loadModelFromUrl(new URL(m.files[0], MODEL_DIR).href, {
+      n_ctx: onGpu ? CONTEXT_SIZE : CPU_CONTEXT_SIZE,
       reasoning: false,
       progressCallback: ({ loaded, total }) => onProgress(total ? loaded / total : 0),
     }))
@@ -48,10 +58,11 @@ export async function prepare(system) {
 // history: the few messages turn.js keeps. The system prompt stays cached between messages.
 export async function stream(system, history, options, signal) {
   await load();
+  const limit = (await gpu) ? MAX_TOKENS : CPU_MAX_TOKENS;
   return wllama.createChatCompletion({
     messages: [{ role: 'system', content: system }, ...history],
     stream: true,
-    max_tokens: Math.min(options.max_tokens ?? MAX_TOKENS, MAX_TOKENS),
+    max_tokens: Math.min(options.max_tokens ?? limit, limit),
     ...SAMPLING,
     abortSignal: signal,
   });

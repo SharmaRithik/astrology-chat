@@ -199,10 +199,11 @@ form.addEventListener('submit', async (event) => {
     const model = await llm;
     const size = Math.round((await model.info).bytes / 1e6);
     await model.load((f) => progressTo(f, f < 1 ? `Downloading the AI: ${Math.round(f * 100)}% of ${size} MB. This happens only once.` : 'Loading the AI…'));
-    progressTo(null, 'Reading your chart…');
+    const onGpu = await model.gpu;
+    progressTo(null, onGpu ? 'Reading your chart…' : 'Reading your chart. Without a GPU this can take a minute…');
     await model.prepare(current.system);
     if (run !== sessionId) return;
-    progressTo(1, 'Ready. Ask your first question below.');
+    progressTo(1, onGpu ? 'Ready. Ask your first question below.' : 'Ready. Answers are slower on this device because the AI runs without a GPU.');
     setReady(true);
     document.querySelector('.conversation-chat-form textarea')?.focus();
   } catch (e) {
