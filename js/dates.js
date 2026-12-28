@@ -13,12 +13,18 @@ const WEEKDAYS = [
   ['saturday', 'shanivar', 'shaniwar', 'shanivaar', 'शनिवार'],
 ];
 
+// A whole word in any script. \b only knows Latin letters, so कल would match inside आजकल.
+const whole = (word) => `(?<![\\p{L}\\p{M}])${word}(?![\\p{L}\\p{M}])`;
+
 const RELATIVE = [
-  [/\bday after tomorrow\b|\bparson?\b|\bparso\b|परसों/i, 2],
-  [/\btomorrow\b|\btmrw\b|\bkal\b|कल/i, 1],
+  [new RegExp(`\\bday after tomorrow\\b|\\bparson?\\b|${whole('परसों')}`, 'iu'), 2],
+  [new RegExp(`\\btomorrow\\b|\\btmrw\\b|\\bkal\\b|${whole('कल')}`, 'iu'), 1],
   [/\byesterday\b/i, -1],
-  [/\btoday\b|\btonight\b|\baaj\b|आज/i, 0],
+  [new RegExp(`\\btoday\\b|\\btonight\\b|\\baaj\\b|${whole('आज')}`, 'iu'), 0],
 ];
+
+// 24/7 and a score out of ten are not dates.
+const NOT_A_DATE = /^(?:24\/7|(?:10|\d)\/10)$/;
 
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -62,6 +68,7 @@ function explicit(text, today, monthFirst) {
   m = text.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b|\b(\d{1,2})[.-](\d{1,2})[.-](\d{2,4})\b/);
   if (m) {
     const [a, b, y] = m[1] ? [m[1], m[2], m[3]] : [m[4], m[5], m[6]];
+    if (!y && NOT_A_DATE.test(`${a}/${b}`)) return null;
     const [day, month] = monthFirst ? [+b, +a] : [+a, +b];
     const year = y ? (y.length === 2 ? 2000 + +y : +y) : null;
     if (year) return valid(year, month, day) ? iso(year, month, day) : null;
@@ -82,7 +89,7 @@ export function findDate(text, now = new Date(), timeZone = Intl.DateTimeFormat(
   const ahead = text.match(/\bin\s+(\d{1,3})\s+days?\b|\b(\d{1,3})\s+din\s+(?:baad|bad)\b/i);
   if (ahead) return found(shift(today, Number(ahead[1] ?? ahead[2])));
 
-  const weekday = WEEKDAYS.findIndex((names) => names.some((n) => new RegExp(`(?:^|[^\\p{L}])${n}(?:$|[^\\p{L}])`, 'iu').test(text)));
+  const weekday = WEEKDAYS.findIndex((names) => names.some((n) => new RegExp(whole(n), 'iu').test(text)));
   if (weekday >= 0) {
     const current = new Date(Date.UTC(...today.map((v, i) => (i === 1 ? v - 1 : v)))).getUTCDay();
     let days = (weekday - current + 7) % 7;
