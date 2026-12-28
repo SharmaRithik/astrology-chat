@@ -46,6 +46,14 @@ python3 -m http.server -d _site 8000
 
 Then open http://localhost:8000. `build.sh` downloads the llama.cpp web UI at the pinned build and checks its sha256.
 
+## Tests
+
+```bash
+npm test
+```
+
+The fixtures come from Swiss Ephemeris and use made-up births.
+
 ## Deploy
 
 The model is a GGUF attached to a GitHub release, so it never enters git history.
