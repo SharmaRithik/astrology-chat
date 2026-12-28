@@ -4,6 +4,7 @@ import { Wllama } from '@wllama/wllama';
 
 const MODEL_DIR = new URL('../model/', import.meta.url);
 const WASM_URL = new URL('../vendor/wllama/wllama.wasm', import.meta.url).href;
+const COMPAT_DIR = new URL('../vendor/wllama/compat/', import.meta.url);
 const CONTEXT_SIZE = 8192;
 const MAX_TOKENS = 800;
 
@@ -14,6 +15,8 @@ export const SAMPLING = { temperature: 0.7, top_p: 0.8, top_k: 20, presence_pena
 export const info = fetch(new URL('model.json', MODEL_DIR)).then((r) => r.json());
 
 const wllama = new Wllama({ default: WASM_URL });
+// Safari needs the compat build. Serve it from the site, not from wllama's CDN.
+wllama.setCompat({ worker: new URL('wllama.js', COMPAT_DIR).href, wasm: new URL('wllama.wasm', COMPAT_DIR).href });
 let loading = null;
 
 // Downloads once, then loads from the browser cache on later visits.

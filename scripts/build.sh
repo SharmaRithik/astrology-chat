@@ -48,10 +48,12 @@ node -e '
   fs.writeFileSync(file, JSON.stringify(manifest));
 ' "$OUT/manifest.webmanifest"
 
-mkdir -p "$OUT/vendor/wllama" "$OUT/model"
+mkdir -p "$OUT/vendor/wllama/compat" "$OUT/model"
 cp -r "$ROOT/js" "$ROOT/css" "$OUT/"
 cp "$MODULES/astronomy-engine/esm/astronomy.js" "$OUT/vendor/"
 cp "$MODULES/@wllama/wllama/esm/index.js" "$MODULES/@wllama/wllama/esm/wasm/wllama.wasm" "$OUT/vendor/wllama/"
+# Safari runs wllama's compat build, which wllama would otherwise fetch from a CDN.
+cp "$MODULES/@wllama/wllama-compat/wasm/wllama.js" "$MODULES/@wllama/wllama-compat/wasm/wllama.wasm" "$OUT/vendor/wllama/compat/"
 cp "$MODULES/@wllama/wllama/LICENCE" "$OUT/vendor/wllama/LICENSE"
 cp "$MODULES/coi-serviceworker/LICENSE" "$OUT/vendor/coi-serviceworker-LICENSE"
 curl -fsSL -o "$OUT/vendor/llama-ui-LICENSE" "$UI_LICENSE"
