@@ -78,6 +78,22 @@ export const TRIKONAS = [1, 5, 9];
 export const DUSTHANAS = [6, 8, 12];
 export const MANGLIK_HOUSES = [1, 2, 4, 7, 8, 12];
 
+// Functional benefics and malefics for each Lagna, from Parashara (BPHS chapter 34). The rest are neutral.
+export const FUNCTIONAL = {
+  Aries: [['Sun', 'Jupiter'], ['Saturn', 'Mercury', 'Venus']],
+  Taurus: [['Saturn', 'Sun'], ['Jupiter', 'Venus', 'Moon']],
+  Gemini: [['Venus'], ['Mars', 'Jupiter', 'Sun']],
+  Cancer: [['Mars', 'Jupiter', 'Moon'], ['Venus', 'Mercury']],
+  Leo: [['Mars', 'Jupiter', 'Sun'], ['Mercury', 'Venus', 'Saturn']],
+  Virgo: [['Mercury', 'Venus'], ['Mars', 'Jupiter', 'Moon']],
+  Libra: [['Saturn', 'Mercury'], ['Jupiter', 'Sun', 'Mars']],
+  Scorpio: [['Jupiter', 'Moon'], ['Venus', 'Mercury', 'Saturn']],
+  Sagittarius: [['Mars', 'Sun'], ['Venus']],
+  Capricorn: [['Venus', 'Mercury'], ['Mars', 'Jupiter', 'Moon']],
+  Aquarius: [['Venus', 'Saturn'], ['Jupiter', 'Moon', 'Mars']],
+  Pisces: [['Mars', 'Moon'], ['Saturn', 'Venus', 'Sun', 'Mercury']],
+};
+
 export const HOUSE_TOPICS = {
   1: 'self, body, health',
   2: 'wealth, family, speech',

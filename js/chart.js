@@ -3,7 +3,7 @@
 import { positions, weekday } from './ephemeris.js';
 import {
   ASHTAKAVARGA, COMBUSTION, DASHA_ORDER, DASHA_TOTAL, DASHA_YEARS, DAYS_PER_YEAR, DEBILITATION,
-  DUSTHANAS, ENEMIES, EXALTATION, FRIENDS, KENDRAS, MANGLIK_HOUSES, MERCURY_RETRO_COMBUSTION,
+  DUSTHANAS, ENEMIES, EXALTATION, FRIENDS, FUNCTIONAL, KENDRAS, MANGLIK_HOUSES, MERCURY_RETRO_COMBUSTION,
   MOOLATRIKONA, NAKSHATRAS, NAKSHATRA_LORDS, NAKSHATRA_SPAN, OWN_SIGNS, PADA_SPAN, PLANETS, SIGNS,
   SIGN_LORDS, SPECIAL_ASPECTS, TRIKONAS,
 } from './rules.js';
@@ -125,6 +125,7 @@ function lordsOf(lagna) {
 
 function functionalRoles(lagna, rules) {
   const badhakaHouse = [11, 9, 7][lagna % 3];
+  const [benefics, malefics] = FUNCTIONAL[SIGNS[lagna]];
   const roles = {};
   for (const planet of PLANETS.slice(0, 7)) {
     const owned = rules[planet] || [];
@@ -132,8 +133,9 @@ function functionalRoles(lagna, rules) {
     const kendra = owned.some((h) => [4, 7, 10].includes(h));
     const trikona = owned.some((h) => [5, 9].includes(h));
     if (kendra && trikona) list.push('yogakaraka');
-    if (owned.some((h) => TRIKONAS.includes(h))) list.push('functional benefic');
-    if (!owned.some((h) => TRIKONAS.includes(h)) && owned.some((h) => DUSTHANAS.includes(h))) list.push('functional malefic');
+    // The Lagna lord always works for the person, whatever else it rules.
+    if (owned.includes(1) || benefics.includes(planet)) list.push('functional benefic');
+    else if (malefics.includes(planet)) list.push('functional malefic');
     if (owned.includes(badhakaHouse)) list.push('badhaka');
     roles[planet] = list;
   }

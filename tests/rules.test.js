@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { buildChart } from '../js/chart.js';
-import { DUSTHANAS, KENDRAS, SIGN_LORDS, TRIKONAS } from '../js/rules.js';
+import { DUSTHANAS, FUNCTIONAL, KENDRAS, PLANETS, SIGNS, SIGN_LORDS, TRIKONAS } from '../js/rules.js';
 
 const fixtures = JSON.parse(readFileSync(new URL('./fixtures/charts.json', import.meta.url)));
 const charts = fixtures.map((f) => buildChart({ date: new Date(f.utc), latitude: f.latitude, longitude: f.longitude }));
@@ -34,5 +34,25 @@ test('Lakshmi yoga needs the 9th lord in its own or exalted sign in a kendra or 
     const ninth = chart.planets[SIGN_LORDS[(chart.ascendant.sign + 8) % 12]];
     const formed = ['exalted', 'own sign', 'moolatrikona'].includes(ninth.dignity) && [...KENDRAS, ...TRIKONAS].includes(ninth.house);
     if (yogas(chart, 'Lakshmi').length) assert.ok(formed);
+  }
+});
+
+test('functional benefics and malefics follow Parashara, with the Lagna lord benefic', () => {
+  for (const chart of charts) {
+    const lagna = chart.ascendant.sign;
+    const [benefics, malefics] = FUNCTIONAL[SIGNS[lagna]];
+    for (const planet of PLANETS.slice(0, 7)) {
+      const roles = chart.functional.roles[planet];
+      const lagnaLord = SIGN_LORDS[lagna] === planet;
+      assert.equal(roles.includes('functional benefic'), lagnaLord || benefics.includes(planet));
+      assert.equal(roles.includes('functional malefic'), !lagnaLord && malefics.includes(planet));
+    }
+  }
+});
+
+test('every Lagna has its table and no planet is on both sides', () => {
+  assert.deepEqual(Object.keys(FUNCTIONAL), SIGNS);
+  for (const [benefics, malefics] of Object.values(FUNCTIONAL)) {
+    assert.ok(benefics.every((planet) => !malefics.includes(planet)));
   }
 });
