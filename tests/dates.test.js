@@ -1,0 +1,64 @@
+// The day a question is about, and when a reply opens with a day report.
+
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { findDate } from '../js/dates.js';
+import { turn } from '../js/turn.js';
+
+const ZONE = 'Asia/Kolkata';
+const NOW = new Date('2026-12-29T06:00:00Z');
+const delhi = { label: 'New Delhi, India', latitude: 28.6139, longitude: 77.209, timezone: ZONE };
+const tromso = { label: 'Tromsø, Norway', latitude: 69.6492, longitude: 18.9553, timezone: 'Europe/Oslo' };
+const details = { name: '', date: '1990-06-15', time: '08:30', place: delhi, here: delhi };
+
+const dateOf = (text) => findDate(text, NOW, ZONE)?.date ?? null;
+const ask = (text, who = details, zone = ZONE) => turn(who, [{ role: 'user', content: text }], NOW, zone);
+
+test('relative days in English, Hindi and Hinglish', () => {
+  assert.equal(dateOf('How is today?'), '2026-12-29');
+  assert.equal(dateOf('How will tomorrow be?'), '2026-12-30');
+  assert.equal(dateOf('kal ka din kaisa rahega?'), '2026-12-30');
+  assert.equal(dateOf('कल का दिन कैसा रहेगा?'), '2026-12-30');
+  assert.equal(dateOf('आज का दिन'), '2026-12-29');
+  assert.equal(dateOf('परसों कैसा रहेगा'), '2026-12-31');
+  assert.equal(dateOf('in 3 days'), '2027-01-01');
+});
+
+test('weekdays', () => {
+  assert.equal(dateOf('How will Friday be?'), '2027-01-01');
+  assert.equal(dateOf('शुक्रवार कैसा रहेगा'), '2027-01-01');
+  assert.equal(dateOf('shukravar ko meeting'), '2027-01-01');
+  assert.equal(dateOf('next monday'), '2027-01-04');
+});
+
+test('written dates', () => {
+  assert.equal(dateOf('a good time on 15 Nov?'), '2027-11-15');
+  assert.equal(dateOf('what about 5/1/2027'), '2027-01-05');
+  assert.equal(dateOf('how is 3/1?'), '2027-01-03');
+  assert.equal(dateOf('How is 15/10?'), '2027-10-15');
+  assert.equal(findDate('how is 3/1?', NOW, 'America/New_York').date, '2027-03-01');
+});
+
+test('text that only looks like a date', () => {
+  for (const text of ['How do I work 24/7?', 'is it a 7/10 or good?', '10/10 chart?', 'आजकल मेरा करियर कैसा है?', 'कलम कहाँ है', 'How is my career?']) {
+    assert.equal(dateOf(text), null, text);
+  }
+});
+
+test('a day question opens with a report for that day', () => {
+  assert.match(ask('How will tomorrow be?').report, /^#### Wednesday, 30 Dec 2026 · New Delhi, India\n/);
+  assert.match(ask('How is today?').report, /^#### Tuesday, 29 Dec 2026/);
+  assert.match(ask('How will tomorrow be?').system, /DAY QUESTION/);
+});
+
+test('other questions get no report', () => {
+  assert.equal(ask('How is my career?').report, '');
+  assert.equal(ask('How do I work 24/7?').report, '');
+  assert.equal(ask('I was born on 15 June, how is it?').report, '');
+});
+
+test('no report where the Sun does not rise', () => {
+  const reply = ask('How will tomorrow be?', { ...details, here: tromso }, 'Europe/Oslo');
+  assert.equal(reply.report, '');
+  assert.match(reply.system, /Saturn that day/);
+});
