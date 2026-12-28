@@ -127,7 +127,7 @@ export const ASHTAKAVARGA = {
     Saturn: [3, 4, 5, 8, 9, 10, 11], Ascendant: [1, 2, 3, 4, 5, 8, 9, 11],
   },
   Saturn: {
-    Sun: [1, 2, 4, 7, 8, 9, 10, 11], Moon: [3, 6, 11], Mars: [3, 5, 6, 10, 11, 12],
+    Sun: [1, 2, 4, 7, 8, 10, 11], Moon: [3, 6, 11], Mars: [3, 5, 6, 10, 11, 12],
     Mercury: [6, 8, 9, 10, 11, 12], Jupiter: [5, 6, 11, 12], Venus: [6, 11, 12],
     Saturn: [3, 5, 6, 11], Ascendant: [1, 3, 4, 6, 10, 11],
   },
