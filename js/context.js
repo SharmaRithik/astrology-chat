@@ -213,7 +213,7 @@ export function chartContext(chart, now, info, { timeZone = 'UTC', today = null,
     `TRANSITS (today ${cal.day(now.date)})`,
     ...transitLines(chart, now),
     ...(today && !asked ? ['', ...dayLines(today, place, timeZone)] : []),
-    ...(asked ? ['', ...dayLines(asked.day, place, timeZone, 'DAY ASKED ABOUT'), ...askedTransits(chart, asked.moment)] : []),
+    ...(asked ? ['', ...(asked.day ? dayLines(asked.day, place, timeZone, 'DAY ASKED ABOUT') : []), ...askedTransits(chart, asked.moment)] : []),
     ...(at ? ['', nowLine(at, timeZone)] : []),
   ].filter((line) => line !== null).join('\n');
 }
