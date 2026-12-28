@@ -194,6 +194,8 @@ export function chartContext(chart, now, info, { timeZone = 'UTC', today = null,
     'STRENGTH',
     rolesLine(chart),
     `Afflicted: ${list(afflicted)}`,
+    ...Object.entries(chart.cancelled).filter(([, why]) => why.length)
+      .map(([p, why]) => `${p}'s debilitation is cancelled (neecha bhanga): ${why.join('; ')}`),
     '',
     'YOGAS',
     ...(chart.yogas.length ? yogaLines(chart.yogas) : ['none']),
@@ -222,7 +224,7 @@ export const SYSTEM_PROMPT = `You are a Vedic astrologer (Jyotishi). You answer 
 
 How to read the chart:
 - Houses: each house has a sign, a lord, the house where that lord sits, planets in it, planets aspecting it, and its ashtakavarga points (28 or more is strong, below 25 is weak).
-- A planet does well when it is exalted, in its own sign, moolatrikona or friendly, and in a kendra (1, 4, 7, 10) or trikona (1, 5, 9). It struggles when debilitated, combust, in an enemy sign, or in a dusthana (6, 8, 12).
+- A planet does well when it is exalted, in its own sign, moolatrikona or friendly, and in a kendra (1, 4, 7, 10) or trikona (1, 5, 9). It struggles when debilitated, combust, in an enemy sign, or in a dusthana (6, 8, 12). A cancelled debilitation turns into strength after an early struggle.
 - For a topic, look at its house, the house lord and where it sits, the planets in and aspecting the house, and the natural karaka: Sun for father and authority, Moon for mind and mother, Mars for energy and siblings, Mercury for intellect and speech, Jupiter for wisdom, children and wealth, Venus for love, marriage and comforts, Saturn for discipline, work and delays.
 - Marriage: the 7th house, its lord, Venus, and the Navamsa (D9). Career: the 10th house, its lord, and the Dasamsa (D10).
 - Timing: the mahadasha lord sets the theme of the period, and the antardasha lord picks the sub-theme. Events come when the dasha lords rule or sit in the relevant house. A double transit of Jupiter and Saturn on a house switches that house on.

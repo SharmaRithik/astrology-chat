@@ -17,8 +17,10 @@ test('a Raja yoga joins two strong planets', () => {
     for (const yoga of [...yogas(chart, 'Raja'), ...yogas(chart, 'Dharma-Karma Adhipati')]) {
       const [a, b] = lords(yoga.detail);
       assert.notEqual(a, b);
-      for (const p of [a, b].map((name) => chart.planets[name])) {
-        assert.ok(p.dignity !== 'debilitated' && !p.combust && !DUSTHANAS.includes(p.house), yoga.detail);
+      for (const name of [a, b]) {
+        const p = chart.planets[name];
+        const fallen = p.dignity === 'debilitated' && !chart.cancelled[name].length;
+        assert.ok(!fallen && !p.combust && !DUSTHANAS.includes(p.house), yoga.detail);
       }
     }
   }
@@ -55,4 +57,19 @@ test('every Lagna has its table and no planet is on both sides', () => {
   for (const [benefics, malefics] of Object.values(FUNCTIONAL)) {
     assert.ok(benefics.every((planet) => !malefics.includes(planet)));
   }
+});
+
+test('a cancelled debilitation is marked and does not block a yoga', () => {
+  let cancelled = 0;
+  for (const chart of charts) {
+    for (const planet of PLANETS.slice(0, 7)) {
+      const debilitated = chart.planets[planet].dignity === 'debilitated';
+      assert.equal(planet in chart.cancelled, debilitated);
+      if (!debilitated) continue;
+      const expected = chart.cancelled[planet].length ? 'debilitated but cancelled' : 'debilitated';
+      assert.ok(chart.afflictions[planet].includes(expected));
+      cancelled += chart.cancelled[planet].length ? 1 : 0;
+    }
+  }
+  assert.ok(cancelled > 0);
 });

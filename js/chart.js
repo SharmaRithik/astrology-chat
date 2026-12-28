@@ -205,7 +205,8 @@ function yogas(chart) {
   }
 
   // A Raja yoga counts only between two planets that can deliver it.
-  const weak = (p) => planets[p].dignity === 'debilitated' || planets[p].combust || DUSTHANAS.includes(planets[p].house);
+  const fallen = (p) => planets[p].dignity === 'debilitated' && !chart.cancelled[p]?.length;
+  const weak = (p) => fallen(p) || planets[p].combust || DUSTHANAS.includes(planets[p].house);
   const pairs = [
     ['Raja', [1, 4, 7, 10], [1, 5, 9], false, true],
     ['Dhana', [2], [11], true, false],
@@ -256,6 +257,32 @@ function yogas(chart) {
   return found;
 }
 
+// For each debilitated planet, the reasons its debilitation is cancelled (neecha bhanga), if any.
+function cancellations(chart) {
+  const { planets } = chart;
+  const grahas = PLANETS.slice(0, 7);
+  const refs = [['the Lagna', chart.ascendant.sign], ['the Moon', planets.Moon.sign]];
+  const kendraFrom = (p) => refs.filter(([, sign]) => KENDRAS.includes(houseFrom(planets[p].sign, sign))).map(([name]) => name);
+  const out = {};
+  for (const planet of grahas.filter((g) => planets[g].dignity === 'debilitated')) {
+    const p = planets[planet];
+    const signLord = SIGN_LORDS[p.sign];
+    const helpers = [
+      [signLord, 'its sign lord'],
+      [SIGN_LORDS[SIGNS.indexOf(EXALTATION[planet])], 'the lord of its exaltation sign'],
+      [grahas.find((g) => EXALTATION[g] === SIGNS[p.sign]), `the planet exalted in ${SIGNS[p.sign]}`],
+    ].filter(([helper]) => helper && helper !== planet);
+    const reasons = helpers
+      .filter(([helper]) => kendraFrom(helper).length)
+      .map(([helper, role]) => `${helper}, ${role}, is in a kendra from ${kendraFrom(helper).join(' and ')}`);
+    if (signLord !== planet && planets[signLord].sign === p.sign) reasons.push(`${signLord}, its sign lord, is with it`);
+    else if (signLord !== planet && aspectedHouses(signLord, planets[signLord].house).includes(p.house)) reasons.push(`${signLord}, its sign lord, aspects it`);
+    if (SIGNS[p.d9] === EXALTATION[planet]) reasons.push('it is exalted in the Navamsa');
+    out[planet] = reasons;
+  }
+  return out;
+}
+
 function manglik(chart) {
   const mars = chart.planets.Mars;
   const from = {
@@ -279,7 +306,7 @@ function afflictions(chart, planet) {
   const p = chart.planets[planet];
   const list = [];
   const node = planet === 'Rahu' || planet === 'Ketu';
-  if (!node && p.dignity === 'debilitated') list.push('debilitated');
+  if (!node && p.dignity === 'debilitated') list.push(chart.cancelled[planet].length ? 'debilitated but cancelled' : 'debilitated');
   if (!node && p.dignity === 'enemy') list.push('in an enemy sign');
   if (p.combust) list.push('combust');
   if (DUSTHANAS.includes(p.house)) list.push(`in dusthana house ${p.house}`);
@@ -350,6 +377,7 @@ export function buildChart(birth) {
     functional: functionalRoles(asc.sign, rules),
   };
   chart.weekday = weekday(birth.date, birth.latitude, birth.longitude);
+  chart.cancelled = cancellations(chart);
   chart.yogas = yogas(chart);
   chart.manglik = manglik(chart);
   chart.afflictions = Object.fromEntries(PLANETS.map((p) => [p, afflictions(chart, p)]));
