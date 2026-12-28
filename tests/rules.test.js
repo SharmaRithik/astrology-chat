@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { buildChart } from '../js/chart.js';
+import { buildChart, dignity } from '../js/chart.js';
 import { DUSTHANAS, FUNCTIONAL, KENDRAS, PLANETS, SIGNS, SIGN_LORDS, TRIKONAS } from '../js/rules.js';
 
 const fixtures = JSON.parse(readFileSync(new URL('./fixtures/charts.json', import.meta.url)));
@@ -107,4 +107,14 @@ test('a Lagna that is listed as uncertain does change at that time', () => {
     }
   });
   assert.ok(checked > 0);
+});
+
+test('moolatrikona inside an exaltation sign', () => {
+  const taurus = 1;
+  const virgo = 5;
+  assert.equal(dignity('Moon', taurus, 2), 'exalted');
+  assert.equal(dignity('Moon', taurus, 10), 'moolatrikona');
+  assert.equal(dignity('Mercury', virgo, 10), 'exalted');
+  assert.equal(dignity('Mercury', virgo, 17), 'moolatrikona');
+  assert.equal(dignity('Mercury', virgo, 25), 'own sign');
 });

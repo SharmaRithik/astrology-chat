@@ -63,6 +63,7 @@ export const ENEMIES = {
 
 export const COMBUSTION = { Moon: 12, Mars: 17, Mercury: 14, Jupiter: 11, Venus: 10, Saturn: 15 };
 export const MERCURY_RETRO_COMBUSTION = 12;
+export const VENUS_RETRO_COMBUSTION = 8;
 
 export const DASHA_ORDER = ['Ketu', 'Venus', 'Sun', 'Moon', 'Mars', 'Rahu', 'Jupiter', 'Saturn', 'Mercury'];
 export const DASHA_YEARS = {

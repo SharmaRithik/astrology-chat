@@ -5,7 +5,7 @@ import {
   ASHTAKAVARGA, COMBUSTION, DASHA_ORDER, DASHA_TOTAL, DASHA_YEARS, DAYS_PER_YEAR, DEBILITATION,
   DUSTHANAS, ENEMIES, EXALTATION, FRIENDS, FUNCTIONAL, KENDRAS, MANGLIK_HOUSES, MERCURY_RETRO_COMBUSTION,
   MOOLATRIKONA, NAKSHATRAS, NAKSHATRA_LORDS, NAKSHATRA_SPAN, OWN_SIGNS, PADA_SPAN, PLANETS, SIGNS,
-  SIGN_LORDS, SPECIAL_ASPECTS, TRIKONAS,
+  SIGN_LORDS, SPECIAL_ASPECTS, TRIKONAS, VENUS_RETRO_COMBUSTION,
 } from './rules.js';
 
 const DAY_MS = 86400000;
@@ -48,10 +48,14 @@ function dasamsa(longitude) {
 
 export function dignity(planet, sign, degree) {
   const name = SIGNS[sign];
+  // The Moon and Mercury have their moolatrikona inside their exaltation sign, so check it first.
+  const mt = MOOLATRIKONA[planet];
+  if (mt && mt[0] === name) {
+    if (degree >= mt[1] && degree < mt[2]) return 'moolatrikona';
+    if (EXALTATION[planet] === name && degree >= mt[2] && OWN_SIGNS[planet].includes(name)) return 'own sign';
+  }
   if (EXALTATION[planet] === name) return 'exalted';
   if (DEBILITATION[planet] === name) return 'debilitated';
-  const mt = MOOLATRIKONA[planet];
-  if (mt && mt[0] === name && degree >= mt[1] && degree < mt[2]) return 'moolatrikona';
   if (OWN_SIGNS[planet].includes(name) || SIGN_LORDS[sign] === planet) return 'own sign';
   if (FRIENDS[planet].includes(SIGN_LORDS[sign])) return 'friendly';
   if (ENEMIES[planet].includes(SIGN_LORDS[sign])) return 'enemy';
@@ -65,7 +69,8 @@ function separation(a, b) {
 
 function isCombust(planet, distance, retrograde) {
   if (!(planet in COMBUSTION)) return false;
-  const limit = planet === 'Mercury' && retrograde ? MERCURY_RETRO_COMBUSTION : COMBUSTION[planet];
+  const retro = { Mercury: MERCURY_RETRO_COMBUSTION, Venus: VENUS_RETRO_COMBUSTION };
+  const limit = retrograde && planet in retro ? retro[planet] : COMBUSTION[planet];
   return distance <= limit;
 }
 
