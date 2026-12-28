@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { buildChart } from '../js/chart.js';
-import { DUSTHANAS } from '../js/rules.js';
+import { DUSTHANAS, KENDRAS, SIGN_LORDS, TRIKONAS } from '../js/rules.js';
 
 const fixtures = JSON.parse(readFileSync(new URL('./fixtures/charts.json', import.meta.url)));
 const charts = fixtures.map((f) => buildChart({ date: new Date(f.utc), latitude: f.latitude, longitude: f.longitude }));
@@ -27,4 +27,12 @@ test('a Raja yoga joins two strong planets', () => {
 test('Raja yoga is not in every chart', () => {
   const having = charts.filter((chart) => yogas(chart, 'Raja').length).length;
   assert.ok(having > 0 && having < charts.length * 0.75, `${having} of ${charts.length}`);
+});
+
+test('Lakshmi yoga needs the 9th lord in its own or exalted sign in a kendra or trikona', () => {
+  for (const chart of charts) {
+    const ninth = chart.planets[SIGN_LORDS[(chart.ascendant.sign + 8) % 12]];
+    const formed = ['exalted', 'own sign', 'moolatrikona'].includes(ninth.dignity) && [...KENDRAS, ...TRIKONAS].includes(ninth.house);
+    if (yogas(chart, 'Lakshmi').length) assert.ok(formed);
+  }
 });

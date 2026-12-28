@@ -208,7 +208,6 @@ function yogas(chart) {
     ['Raja', [1, 4, 7, 10], [1, 5, 9], false, true],
     ['Dhana', [2], [11], true, false],
     ['Dhana', [1], [2], false, false],
-    ['Lakshmi', [5], [9], false, false],
     ['Dharma-Karma Adhipati', [9], [10], false, true],
   ];
   const seen = new Set();
@@ -229,6 +228,14 @@ function yogas(chart) {
         found.push({ name, detail });
       }
     }
+  }
+
+  const lagnaLord = lordOf(chart, 1);
+  const ninthLord = lordOf(chart, 9);
+  const ninth = planets[ninthLord];
+  const ownOrExalted = ['exalted', 'own sign', 'moolatrikona'].includes(ninth.dignity);
+  if (!weak(lagnaLord) && ownOrExalted && [...KENDRAS, ...TRIKONAS].includes(ninth.house)) {
+    found.push({ name: 'Lakshmi', detail: `9th lord ${ninthLord} ${ninth.dignity} in house ${ninth.house}, with the Lagna lord ${lagnaLord} strong` });
   }
 
   const saraswatiHouses = [1, 2, 4, 5, 7, 9, 10];
