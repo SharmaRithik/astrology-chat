@@ -1,6 +1,6 @@
 // Vedic birth chart: placements, divisional charts, strength, dasha, yogas and transits.
 
-import { positions, weekday } from './ephemeris.js';
+import { ascendantAt, positions, weekday } from './ephemeris.js';
 import {
   ASHTAKAVARGA, COMBUSTION, DASHA_ORDER, DASHA_TOTAL, DASHA_YEARS, DAYS_PER_YEAR, DEBILITATION,
   DUSTHANAS, ENEMIES, EXALTATION, FRIENDS, FUNCTIONAL, KENDRAS, MANGLIK_HOUSES, MERCURY_RETRO_COMBUSTION,
@@ -11,6 +11,12 @@ import {
 const DAY_MS = 86400000;
 const TARA_GRAHAS = ['Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn'];
 const MALEFICS = ['Saturn', 'Mars', 'Rahu', 'Ketu'];
+
+// How close to an edge a placement is uncertain: degrees for planets, minutes of birth time for the Lagna.
+const SIGN_EDGE = 1;
+const DIVISION_EDGE = 0.1;
+const NAKSHATRA_EDGE = 0.25;
+const TIME_MARGIN = 5;
 
 export const houseFrom = (sign, fromSign) => ((sign - fromSign + 12) % 12) + 1;
 const ordinal = (n) => `${n}${{ 1: 'st', 2: 'nd', 3: 'rd' }[n] || 'th'}`;
@@ -327,6 +333,49 @@ function afflictions(chart, planet) {
   return list;
 }
 
+// Distance to the nearest edge of a span, and a longitude just across that edge.
+function edge(longitude, span) {
+  const into = longitude % span;
+  const [distance, side] = into <= span - into ? [into, -1] : [span - into, 1];
+  return { distance, across: (longitude + side * (distance + 1e-6) + 360) % 360 };
+}
+
+// Placements that a small birth time error or another ayanamsa would change.
+function uncertain(chart) {
+  const { birth, planets } = chart;
+  const notes = [];
+  for (const name of PLANETS) {
+    const { longitude } = planets[name];
+    const sign = edge(longitude, 30);
+    if (sign.distance < SIGN_EDGE) {
+      notes.push(`${name} is ${sign.distance.toFixed(1)}° from ${SIGNS[Math.floor(sign.across / 30)]}, so its sign results are weak`);
+    }
+    for (const [label, span, signOf] of [['D9', 30 / 9, navamsa], ['D10', 3, dasamsa]]) {
+      const division = edge(longitude, span);
+      if (division.distance < DIVISION_EDGE && signOf(division.across) !== signOf(longitude)) {
+        notes.push(`${name} could be in ${SIGNS[signOf(division.across)]} in the ${label}, not ${SIGNS[signOf(longitude)]}`);
+      }
+    }
+  }
+  const moon = edge(planets.Moon.longitude, NAKSHATRA_SPAN);
+  if (moon.distance < NAKSHATRA_EDGE) {
+    const other = NAKSHATRAS[Math.floor(moon.across / NAKSHATRA_SPAN)];
+    notes.push(`The Moon is at the edge of ${NAKSHATRAS[planets.Moon.nakshatra]}, next to ${other}, which would change every dasha`);
+  }
+  const ascendantAfter = (minutes) => ascendantAt(new Date(birth.date.getTime() + minutes * 60000), birth.latitude, birth.longitude);
+  for (const [label, signOf] of [['Lagna', (x) => Math.floor(x / 30)], ['D9 Lagna', navamsa], ['D10 Lagna', dasamsa]]) {
+    const here = signOf(chart.ascendant.longitude);
+    for (let minutes = 0.5; minutes <= TIME_MARGIN; minutes += 0.5) {
+      const [earlier, later] = [signOf(ascendantAfter(-minutes)), signOf(ascendantAfter(minutes))];
+      if (earlier === here && later === here) continue;
+      const [other, word] = earlier !== here ? [earlier, 'earlier'] : [later, 'later'];
+      notes.push(`The ${label} is ${SIGNS[here]} but becomes ${SIGNS[other]} if the birth was ${minutes} minutes ${word}`);
+      break;
+    }
+  }
+  return notes;
+}
+
 // birth: { date: Date (UTC instant), latitude, longitude }
 export function buildChart(birth) {
   const raw = positions(birth.date, birth.latitude, birth.longitude);
@@ -385,6 +434,7 @@ export function buildChart(birth) {
     functional: functionalRoles(asc.sign, rules),
   };
   chart.weekday = weekday(birth.date, birth.latitude, birth.longitude);
+  chart.uncertain = uncertain(chart);
   chart.cancelled = cancellations(chart);
   chart.yogas = yogas(chart);
   chart.manglik = manglik(chart);

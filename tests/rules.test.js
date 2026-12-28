@@ -82,3 +82,29 @@ test('Vipareeta Raja Yogas form when a dusthana lord sits in a dusthana', () => 
     }
   }
 });
+
+test('a planet within a degree of a sign edge is listed as uncertain', () => {
+  for (const chart of charts) {
+    for (const planet of PLANETS) {
+      const degree = chart.planets[planet].degree;
+      const listed = chart.uncertain.some((note) => note.startsWith(`${planet} is `));
+      assert.equal(listed, Math.min(degree, 30 - degree) < 1);
+    }
+  }
+});
+
+test('a Lagna that is listed as uncertain does change at that time', () => {
+  let checked = 0;
+  fixtures.forEach((f, i) => {
+    for (const note of charts[i].uncertain) {
+      const m = note.match(/^The (Lagna|D9 Lagna|D10 Lagna) is \w+ but becomes (\w+) if the birth was ([\d.]+) minutes (earlier|later)$/);
+      if (!m) continue;
+      const shift = Number(m[3]) * (m[4] === 'earlier' ? -60000 : 60000);
+      const moved = buildChart({ date: new Date(new Date(f.utc).getTime() + shift), latitude: f.latitude, longitude: f.longitude }).ascendant;
+      const sign = { Lagna: moved.sign, 'D9 Lagna': moved.d9, 'D10 Lagna': moved.d10 }[m[1]];
+      assert.equal(SIGNS[sign], m[2], note);
+      checked += 1;
+    }
+  });
+  assert.ok(checked > 0);
+});

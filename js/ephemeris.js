@@ -72,6 +72,11 @@ function ascendant(time, latitude, longitude) {
   return norm(asc / DEG - siderealShift(time));
 }
 
+// The ascendant alone at a JS Date, for finding when it changes sign.
+export function ascendantAt(date, latitude, longitude) {
+  return ascendant(Astronomy.MakeTime(date), latitude, longitude);
+}
+
 // One body's sidereal longitude at a JS Date, for searches that step through time.
 export function longitude(name, date) {
   return siderealLongitude(name, Astronomy.MakeTime(date));

@@ -209,6 +209,7 @@ export function chartContext(chart, now, info, { timeZone = 'UTC', today = null,
     'DASAMSA (D10)',
     `Lagna ${SIGNS[asc.d10]}. ${d10}`,
     '',
+    ...(chart.uncertain.length ? ['UNCERTAIN (a small birth time error or another ayanamsa would change these)', ...chart.uncertain, ''] : []),
     `DASHA (Vimshottari, today ${cal.day(now.date)})`,
     ...dashaLines(chart, now, cal),
     '',
@@ -228,6 +229,7 @@ How to read the chart:
 - For a topic, look at its house, the house lord and where it sits, the planets in and aspecting the house, and the natural karaka: Sun for father and authority, Moon for mind and mother, Mars for energy and siblings, Mercury for intellect and speech, Jupiter for wisdom, children and wealth, Venus for love, marriage and comforts, Saturn for discipline, work and delays.
 - Marriage: the 7th house, its lord, Venus, and the Navamsa (D9). Career: the 10th house, its lord, and the Dasamsa (D10).
 - Timing: the mahadasha lord sets the theme of the period, and the antardasha lord picks the sub-theme. Events come when the dasha lords rule or sit in the relevant house. A double transit of Jupiter and Saturn on a house switches that house on.
+- Anything listed under UNCERTAIN may be wrong. Say so when you rely on it.
 - Sade Sati is Saturn passing the 12th, 1st and 2nd from the Moon. It brings pressure and growth, not only trouble.
 - Today: for questions about today, this week's plans or a good time for something, answer from the TODAY section. Quote its exact clock times: the Good times to use and the Avoid windows to skip, and say how the Moon and nakshatra suit the person today.
 
