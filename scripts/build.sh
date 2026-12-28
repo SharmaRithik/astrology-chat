@@ -21,9 +21,10 @@ UI_LICENSE="https://raw.githubusercontent.com/ggml-org/llama.cpp/$UI_VERSION/LIC
 
 mkdir -p "$CACHE"
 archive="$CACHE/llama-ui-$UI_VERSION.tar.gz"
-if ! echo "$UI_SHA256  $archive" | sha256sum -c --status 2>/dev/null; then
+verified() { [[ -f "$archive" && "$(sha256sum "$archive" | cut -d' ' -f1)" == "$UI_SHA256" ]]; }
+if ! verified; then
   curl -fsSL -o "$archive" "$UI_URL"
-  echo "$UI_SHA256  $archive" | sha256sum -c --status || { echo "llama.cpp UI checksum mismatch" >&2; exit 1; }
+  verified || { echo "llama.cpp UI checksum mismatch" >&2; exit 1; }
 fi
 
 rm -rf "$OUT"
@@ -60,7 +61,7 @@ bytes=0
 for f in "$@"; do
   cp "$f" "$OUT/model/"
   files+=("\"$(basename "$f")\"")
-  bytes=$((bytes + $(stat -c %s "$f")))
+  bytes=$((bytes + $(wc -c < "$f")))
 done
 name="${MODEL_NAME:-$(basename "$1" .gguf)}"
 printf '{ "name": "%s", "bytes": %d, "files": [%s] }\n' "$name" "$bytes" "$(IFS=,; echo "${files[*]}")" > "$OUT/model/model.json"
