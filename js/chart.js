@@ -202,20 +202,23 @@ function yogas(chart) {
     }
   }
 
+  // A Raja yoga counts only between two planets that can deliver it.
+  const weak = (p) => planets[p].dignity === 'debilitated' || planets[p].combust || DUSTHANAS.includes(planets[p].house);
   const pairs = [
-    ['Raja', [1, 4, 7, 10], [1, 5, 9], false],
-    ['Dhana', [2], [11], true],
-    ['Dhana', [1], [2], false],
-    ['Lakshmi', [5], [9], false],
-    ['Dharma-Karma Adhipati', [9], [10], false],
+    ['Raja', [1, 4, 7, 10], [1, 5, 9], false, true],
+    ['Dhana', [2], [11], true, false],
+    ['Dhana', [1], [2], false, false],
+    ['Lakshmi', [5], [9], false, false],
+    ['Dharma-Karma Adhipati', [9], [10], false, true],
   ];
   const seen = new Set();
-  for (const [name, left, right, oneSided] of pairs) {
+  for (const [name, left, right, oneSided, strongOnly] of pairs) {
     for (const h1 of left) {
       for (const h2 of right) {
         if (h1 === h2) continue;
         const a = lordOf(chart, h1);
         const b = lordOf(chart, h2);
+        if (strongOnly && (a === b || weak(a) || weak(b))) continue;
         const how = connection(chart, a, b, oneSided);
         const key = `${name}:${[a, b].sort().join('+')}`;
         if (!how || seen.has(key)) continue;
