@@ -90,21 +90,24 @@
     const body = JSON.parse(init.body);
     const details = detailsFor(init.headers);
     if (!details) return error('Start a new chat and enter your birth details first.', 400);
-    const { system, history, report } = (await turns).turn(details, body.messages);
+    const { system, history, report, answer } = (await turns).turn(details, body.messages);
     const encoder = new TextEncoder();
     const send = (controller, chunk) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(chunk)}\n\n`));
+    const say = (controller, id, content) => send(controller, {
+      id, object: 'chat.completion.chunk', created: Math.floor(Date.now() / 1000), model: NAME,
+      choices: [{ index: 0, delta: { role: 'assistant', content }, finish_reason: null }],
+    });
     return new Response(new ReadableStream({
       async start(controller) {
         try {
-          // The day report comes first, while the model reads the prompt.
-          if (report) {
-            send(controller, {
-              id: 'report', object: 'chat.completion.chunk', created: Math.floor(Date.now() / 1000), model: NAME,
-              choices: [{ index: 0, delta: { role: 'assistant', content: report }, finish_reason: null }],
-            });
+          if (answer) {
+            say(controller, 'answer', answer);
+          } else {
+            // The day report comes first, while the model reads the prompt.
+            if (report) say(controller, 'report', report);
+            const chunks = await (await llm).stream(system, history, body, init.signal);
+            for await (const chunk of chunks) send(controller, chunk);
           }
-          const chunks = await (await llm).stream(system, history, body, init.signal);
-          for await (const chunk of chunks) send(controller, chunk);
           controller.enqueue(encoder.encode('data: [DONE]\n\n'));
           controller.close();
         } catch (e) {

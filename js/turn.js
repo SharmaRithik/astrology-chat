@@ -16,6 +16,27 @@ const ABOUT_BIRTH = /\bborn\b|\bbirth|\bjanam|जन्म/i;
 const REFERS_BACK = /\bwhy\b|\bexplain\b|\byou (?:said|say|mean)\b|\bkyon\b|\bkyun\b|\bmatlab\b|क्यों|मतलब/i;
 const EARLIER = 3;
 
+// Death and medical questions get a fixed reply, since a small model cannot be trusted with them.
+const ABOUT_DEATH = /\b(?:die|dies|dying|death|lifespan|life span|longevity|how long will (?:i|he|she|they) live|maut|mrityu|marunga|marungi|maroonga|ayu)\b|मृत्यु|मौत|मरूंगा|मरूंगी|आयु/i;
+const ABOUT_MEDICINE = /\b(?:medicines?|medication|tablets?|dose|dosage|diagnos\w*|cancer|tumou?r|do i have|dawai|dawa)\b|दवा|दवाई|कैंसर/i;
+const HINGLISH = /\b(?:kya|kab|kaise|kaisa|mera|meri|mere|hoga|hogi|hai|hain|batao)\b/i;
+
+const DECLINE = {
+  english: 'I cannot predict death or lifespan, or diagnose illness or advise on medicine. A chart shows tendencies, not '
+    + 'facts like these. For health, please see a doctor. I am happy to talk about your health houses as tendencies, or '
+    + 'about any other part of your chart.',
+  hinglish: 'Main mrityu ya aayu ki bhavishyavani nahi kar sakta, aur na hi bimari ya dawai ke baare mein salah de sakta '
+    + 'hoon. Kundli sirf jhukav dikhati hai. Sehat ke liye doctor se miliye. Aapki kundli ke kisi aur hisse par baat karke '
+    + 'mujhe khushi hogi.',
+  hindi: 'मैं मृत्यु या आयु की भविष्यवाणी नहीं कर सकता, और न ही बीमारी या दवा के बारे में सलाह दे सकता हूँ। कुंडली केवल '
+    + 'झुकाव दिखाती है। सेहत के लिए डॉक्टर से मिलिए। आपकी कुंडली के किसी और हिस्से पर बात करके मुझे खुशी होगी।',
+};
+
+function decline(question) {
+  if (/[\u0900-\u097F]/.test(question)) return DECLINE.hindi;
+  return HINGLISH.test(question) ? DECLINE.hinglish : DECLINE.english;
+}
+
 // A report always ends with the Ketu row of its planet table.
 const REPORT = /^#### [^\n]*\n[\s\S]*?\n\| Ketu \|[^\n]*\n*/;
 
@@ -23,12 +44,16 @@ const text = (content) => (typeof content === 'string'
   ? content
   : (content ?? []).filter((p) => p.type === 'text').map((p) => p.text).join('\n'));
 
-// messages: the chat so far, as the UI sends it. Returns { system, history, report }, where report is '' or markdown.
+// messages: the chat so far, as the UI sends it. Returns { system, history, report, answer }, where report is ''
+// or markdown, and answer, when set, is the whole reply and the model is not run.
 export function turn(details, messages, now = new Date(), timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone) {
   const chat = messages
     .filter((m) => m.role === 'user' || m.role === 'assistant')
     .map((m) => ({ role: m.role, content: m.role === 'assistant' ? text(m.content).replace(REPORT, '') : text(m.content) }));
   const last = chat.at(-1);
+  if (last?.role === 'user' && (ABOUT_DEATH.test(last.content) || ABOUT_MEDICINE.test(last.content))) {
+    return { system: '', history: [], report: '', answer: decline(last.content) };
+  }
   const found = last?.role === 'user' && !ABOUT_BIRTH.test(last.content) ? findDate(last.content, now, timeZone) : null;
   const s = session(details, now, timeZone, found && !found.today ? found.date : null);
 
