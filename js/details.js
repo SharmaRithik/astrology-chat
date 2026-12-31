@@ -28,6 +28,7 @@ card.innerHTML = `
       </label>
     </div>
     <p class="astro-error" role="alert"></p>
+    <p class="astro-size"></p>
     <button type="submit">Get started</button>
     <button type="button" class="astro-forget" hidden>Forget my details and chats</button>
   </form>
@@ -49,6 +50,7 @@ const $ = (selector) => card.querySelector(selector);
 const form = $('form');
 const error = $('.astro-error');
 const forget = $('.astro-forget');
+const size = $('.astro-size');
 const chart = $('.astro-chart');
 const status = $('.astro-status');
 const bar = $('.astro-bar');
@@ -152,10 +154,21 @@ function fill() {
 
 const STORED = [DETAILS, 'astrology-chat:pending', 'astrology-chat:chats'];
 
+async function showSize() {
+  try {
+    const model = await llm;
+    const [{ bytes }, downloaded] = await Promise.all([model.info, model.isDownloaded()]);
+    size.textContent = downloaded ? '' : `Get started downloads the AI once, ${Math.round(bytes / 1e6)} MB. Wi-Fi is best.`;
+  } catch {
+    size.textContent = '';
+  }
+}
+
 function showForm() {
   sessionId += 1;
   setReady(false);
   fill();
+  showSize();
   forget.hidden = !STORED.some((key) => localStorage.getItem(key));
   forget.textContent = 'Forget my details and chats';
   delete forget.dataset.armed;
