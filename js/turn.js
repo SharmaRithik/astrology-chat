@@ -1,6 +1,7 @@
 // One reply: the prompt for the model, and a day report shown before its answer when the question is about a day.
 
 import { findDate } from './dates.js';
+import { focus } from './focus.js';
 import { dayReport } from './report.js';
 import { session } from './session.js';
 
@@ -52,5 +53,8 @@ export function turn(details, messages, now = new Date(), timeZone = Intl.DateTi
     ? `\n\nEARLIER QUESTIONS in this chat, oldest first: ${earlier.join(', ')}. The new message may follow up on the last `
       + 'of them; if so, give points a first answer would not.'
     : '';
-  return { system: s.system + note, history, report: '' };
+  // A follow-up such as "Tell me more" keeps the topic of the question before it.
+  const asked = chat.filter((m) => m.role === 'user').map((m) => m.content);
+  const facts = focus(s.chart, s.now, asked.at(-1)) || focus(s.chart, s.now, asked.at(-2) ?? '');
+  return { system: s.system + note + (facts ? `\n\n${facts}` : ''), history, report: '' };
 }
