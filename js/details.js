@@ -29,6 +29,7 @@ card.innerHTML = `
     </div>
     <p class="astro-error" role="alert"></p>
     <button type="submit">Get started</button>
+    <button type="button" class="astro-forget" hidden>Forget my details and chats</button>
   </form>
   <div class="astro-chart" hidden>
     <div class="astro-kundli"></div>
@@ -47,6 +48,7 @@ document.body.append(banner);
 const $ = (selector) => card.querySelector(selector);
 const form = $('form');
 const error = $('.astro-error');
+const forget = $('.astro-forget');
 const chart = $('.astro-chart');
 const status = $('.astro-status');
 const bar = $('.astro-bar');
@@ -148,10 +150,15 @@ function fill() {
   }
 }
 
+const STORED = [DETAILS, 'astrology-chat:pending', 'astrology-chat:chats'];
+
 function showForm() {
   sessionId += 1;
   setReady(false);
   fill();
+  forget.hidden = !STORED.some((key) => localStorage.getItem(key));
+  forget.textContent = 'Forget my details and chats';
+  delete forget.dataset.armed;
   error.textContent = '';
   form.hidden = false;
   chart.hidden = true;
@@ -212,6 +219,18 @@ form.addEventListener('submit', async (event) => {
 });
 
 $('.astro-edit').addEventListener('click', showForm);
+
+// The first click asks for a second, so one slip does not delete every chat.
+forget.addEventListener('click', () => {
+  if (!forget.dataset.armed) {
+    forget.dataset.armed = '1';
+    forget.textContent = 'Click again to delete all chats and birth details';
+    return;
+  }
+  STORED.forEach((key) => localStorage.removeItem(key));
+  const request = indexedDB.deleteDatabase('LlamaUi');
+  request.onsuccess = request.onerror = request.onblocked = () => location.assign(location.pathname);
+});
 
 // Until the chart is set, keep the message box from sending.
 const locked = (target) => !document.documentElement.classList.contains('astro-ready')

@@ -92,6 +92,8 @@ html.astro-new .chat-screen > div:has(> .chat-screen-form-wrapper) { translate: 
   font-weight: 600;
   cursor: pointer;
 }
+.astro-card .astro-forget { margin-left: 0.5rem; background: transparent; color: var(--muted-foreground); font-weight: 400; text-decoration: underline; }
+.astro-card .astro-forget[data-armed] { color: var(--destructive); }
 .astro-card .astro-edit { grid-column: 1 / -1; justify-self: start; margin-top: 0; background: var(--secondary); color: var(--secondary-foreground); }
 
 .astro-error { margin: 0.75rem 0 0; color: var(--destructive); }
