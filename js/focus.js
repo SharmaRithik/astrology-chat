@@ -106,11 +106,12 @@ export function focus(chart, now, question) {
     }
     if (topic.d9) {
       const seventh = SIGN_LORDS[(chart.ascendant.sign + 6) % 12];
-      lines.push(`D9: Lagna ${SIGNS[chart.ascendant.d9]}, Venus in ${SIGNS[chart.planets.Venus.d9]}, 7th lord ${seventh} in ${SIGNS[chart.planets[seventh].d9]}`);
+      const lagna = chart.timeUnknown ? '' : `Lagna ${SIGNS[chart.ascendant.d9]}, `;
+      lines.push(`D9: ${lagna}Venus in ${SIGNS[chart.planets.Venus.d9]}, 7th lord ${seventh} in ${SIGNS[chart.planets[seventh].d9]}`);
       const m = chart.manglik;
       lines.push(m.refs.length ? `Manglik from ${m.refs.join(', ')}${m.relief.length ? `, eased by ${m.relief.join(', ')}` : ''}` : 'Not Manglik');
     }
-    if (topic.d10) {
+    if (topic.d10 && !chart.timeUnknown) {
       const tenth = SIGN_LORDS[(chart.ascendant.sign + 9) % 12];
       lines.push(`D10: Lagna ${SIGNS[chart.ascendant.d10]}, 10th lord ${tenth} in ${SIGNS[chart.planets[tenth].d10]}`);
     }

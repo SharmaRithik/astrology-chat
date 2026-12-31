@@ -4,7 +4,7 @@ Ask questions about your Vedic birth chart.
 
 **https://sharmarithik.github.io/astrology-chat/**
 
-Enter your birth date, time and place, press Get started, and chat about your chart with a small language model. The chat is the [llama.cpp](https://github.com/ggml-org/llama.cpp) web UI, and the model runs in your browser. Your birth details and your chats never leave your device; only the city name is sent to a geocoder to find its coordinates and time zone. The page's content security policy blocks connections to anywhere else and scripts from any other site. "Forget my details and chats" on the new-chat card deletes everything the site stored about you.
+Enter your birth date, time and place, press Get started, and chat about your chart with a small language model. Without a birth time the site reads a Moon chart and leaves out what needs the Lagna. The chat is the [llama.cpp](https://github.com/ggml-org/llama.cpp) web UI, and the model runs in your browser. Your birth details and your chats never leave your device; only the city name is sent to a geocoder to find its coordinates and time zone. The page's content security policy blocks connections to anywhere else and scripts from any other site. "Forget my details and chats" on the new-chat card deletes everything the site stored about you.
 
 ## How it works
 

@@ -23,16 +23,17 @@ export function dayOn(chart, date, here, timeZone) {
 // Dates and times are shown in the device's time zone; the city sets sunrise and the windows built on it.
 // asked: a 'YYYY-MM-DD' date other than today that the question is about, or null.
 export function session(details, now = new Date(), timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone, asked = null) {
-  const { name, date, time, place, here = place } = details;
+  const { name, date, time, timeUnknown = false, place, here = place } = details;
   const chart = buildChart({
-    date: localToUtc(date, time, place.timezone),
+    date: localToUtc(date, timeUnknown ? '12:00' : time, place.timezone),
     latitude: place.latitude,
     longitude: place.longitude,
+    timeUnknown,
   });
   const moment = transits(chart, now);
   const day = today(chart, dayFor(now, here, timeZone), here);
   const other = asked ? dayOn(chart, asked, here, timeZone) : null;
-  const context = chartContext(chart, moment, { name, born: formatBorn(date, time), place: place.label }, {
+  const context = chartContext(chart, moment, { name, born: formatBorn(date, timeUnknown ? 'time unknown' : time), place: place.label }, {
     timeZone,
     today: day,
     place: here.label,

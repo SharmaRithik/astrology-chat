@@ -33,7 +33,7 @@ export function chartSvg(chart) {
   chart.houses.forEach((house, i) => {
     const [[px, py], [sx, sy]] = SLOTS[i];
     svg.append(el('text', { x: sx, y: sy, class: 'sign' }, String(house.sign + 1)));
-    const names = [...(i === 0 ? ['Asc'] : []), ...house.planets.map((p) => SHORT[p] + (chart.planets[p].retrograde && p !== 'Rahu' && p !== 'Ketu' ? '℞' : ''))];
+    const names = [...(i === 0 && !chart.timeUnknown ? ['Asc'] : []), ...house.planets.map((p) => SHORT[p] + (chart.planets[p].retrograde && p !== 'Rahu' && p !== 'Ketu' ? '℞' : ''))];
     const lines = [];
     for (let j = 0; j < names.length; j += 2) lines.push(names.slice(j, j + 2).join(' '));
     const top = py - ((lines.length - 1) * 13) / 2;
@@ -46,7 +46,7 @@ export function facts(chart, now) {
   const { ascendant: asc, planets } = chart;
   const { mahadasha: md, antardasha: ad } = now.dasha;
   const rows = [
-    ['Lagna', `${SIGNS[asc.sign]} ${asc.degree.toFixed(1)}°`],
+    ['Lagna', chart.timeUnknown ? 'Unknown, Moon chart' : `${SIGNS[asc.sign]} ${asc.degree.toFixed(1)}°`],
     ['Moon sign', SIGNS[planets.Moon.sign]],
     ['Nakshatra', `${NAKSHATRAS[planets.Moon.nakshatra]}, pada ${planets.Moon.pada}`],
     ['Dasha', md ? `${md.lord} / ${ad.lord}` : '—'],

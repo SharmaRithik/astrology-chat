@@ -39,6 +39,7 @@ function houseLine(chart, h) {
 }
 
 function rolesLine(chart) {
+  if (!chart.functional) return 'Functional benefics and malefics: not known, since they need the Lagna';
   const { roles } = chart.functional;
   const pick = (role) => list(PLANETS.filter((p) => roles[p]?.includes(role)));
   return [
@@ -180,8 +181,10 @@ export function chartContext(chart, now, info, { timeZone = 'UTC', today = null,
   return [
     'BIRTH CHART (Vedic, Lahiri ayanamsa, whole-sign houses)',
     info.name ? `Name: ${info.name}` : null,
-    `Born: ${info.born}, ${info.place} (a ${chart.weekday}, counted from sunrise)`,
-    `Lagna: ${SIGNS[asc.sign]} ${deg(asc.degree)}, ${NAKSHATRAS[asc.nakshatra]} pada ${asc.pada}`,
+    `Born: ${info.born}, ${info.place}${chart.timeUnknown ? '' : ` (a ${chart.weekday}, counted from sunrise)`}`,
+    chart.timeUnknown
+      ? `Lagna: unknown. The birth time is unknown, so the chart is for 12:00 and every house is counted from the Moon sign, ${SIGNS[moon.sign]}`
+      : `Lagna: ${SIGNS[asc.sign]} ${deg(asc.degree)}, ${NAKSHATRAS[asc.nakshatra]} pada ${asc.pada}`,
     `Moon sign: ${SIGNS[moon.sign]}, nakshatra ${NAKSHATRAS[moon.nakshatra]} pada ${moon.pada}`,
     `Atmakaraka: ${chart.atmakaraka}`,
     '',
@@ -200,14 +203,14 @@ export function chartContext(chart, now, info, { timeZone = 'UTC', today = null,
     'YOGAS',
     ...(chart.yogas.length ? yogaLines(chart.yogas) : ['none']),
     m.refs.length
-      ? `Manglik: yes, Mars ${ordinal(m.from.Lagna)} from Lagna, ${ordinal(m.from.Moon)} from Moon, ${ordinal(m.from.Venus)} from Venus; manglik from ${m.refs.join(', ')}; relief: ${list(m.relief)}`
+      ? `Manglik: yes, Mars ${Object.entries(m.from).map(([ref, h]) => `${ordinal(h)} from ${ref}`).join(', ')}; manglik from ${m.refs.join(', ')}; relief: ${list(m.relief)}`
       : 'Manglik: no',
     '',
     'NAVAMSA (D9)',
-    `Lagna ${SIGNS[asc.d9]}. ${d9}`,
+    chart.timeUnknown ? d9 : `Lagna ${SIGNS[asc.d9]}. ${d9}`,
     '',
     'DASAMSA (D10)',
-    `Lagna ${SIGNS[asc.d10]}. ${d10}`,
+    chart.timeUnknown ? d10 : `Lagna ${SIGNS[asc.d10]}. ${d10}`,
     '',
     ...(chart.uncertain.length ? ['UNCERTAIN (a small birth time error or another ayanamsa would change these)', ...chart.uncertain, ''] : []),
     `DASHA (Vimshottari, today ${cal.day(now.date)})`,
@@ -230,6 +233,7 @@ How to read the chart:
 - Marriage: the 7th house, its lord, Venus, and the Navamsa (D9). Career: the 10th house, its lord, and the Dasamsa (D10).
 - Timing: the mahadasha lord sets the theme of the period, and the antardasha lord picks the sub-theme. Events come when the dasha lords rule or sit in the relevant house. A double transit of Jupiter and Saturn on a house switches that house on.
 - Anything listed under UNCERTAIN may be wrong. Say so when you rely on it.
+- When the Lagna is unknown, every house and every "from Lagna" is counted from the Moon sign. Never name a rising sign, do not read D9 or D10 houses, and say once that the birth time is unknown.
 - Sade Sati is Saturn passing the 12th, 1st and 2nd from the Moon. It brings pressure and growth, not only trouble.
 - Today: for questions about today, this week's plans or a good time for something, answer from the TODAY section. Quote its exact clock times: the Good times to use and the Avoid windows to skip, and say how the Moon and nakshatra suit the person today.
 

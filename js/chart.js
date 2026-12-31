@@ -196,7 +196,7 @@ function yogas(chart) {
     found.push({ name: 'Anapha', detail: `${twelfth.join(', ')} 12th from the Moon` });
   } else if (!TARA_GRAHAS.some((p) => KENDRAS.includes(fromMoon(p)))) {
     const reasons = [];
-    if (KENDRAS.includes(planets.Moon.house)) reasons.push('Moon in a kendra');
+    if (!chart.timeUnknown && KENDRAS.includes(planets.Moon.house)) reasons.push('Moon in a kendra');
     if (PLANETS.some((p) => p !== 'Moon' && planets[p].sign === moon)) reasons.push('Moon conjunct a planet');
     if (aspectedHouses('Jupiter', planets.Jupiter.house).includes(planets.Moon.house)) {
       reasons.push('Jupiter aspects the Moon');
@@ -206,6 +206,9 @@ function yogas(chart) {
       detail: reasons.length ? `cancelled: ${reasons.join(', ')}` : 'no planets around the Moon',
     });
   }
+
+  // The rest are counted from the Lagna, which an unknown birth time does not give.
+  if (chart.timeUnknown) return found;
 
   const mahapurusha = { Mars: 'Ruchaka', Mercury: 'Bhadra', Jupiter: 'Hamsa', Venus: 'Malavya', Saturn: 'Shasha' };
   for (const [planet, name] of Object.entries(mahapurusha)) {
@@ -280,7 +283,7 @@ function yogas(chart) {
 function cancellations(chart) {
   const { planets } = chart;
   const grahas = PLANETS.slice(0, 7);
-  const refs = [['the Lagna', chart.ascendant.sign], ['the Moon', planets.Moon.sign]];
+  const refs = [...(chart.timeUnknown ? [] : [['the Lagna', chart.ascendant.sign]]), ['the Moon', planets.Moon.sign]];
   const kendraFrom = (p) => refs.filter(([, sign]) => KENDRAS.includes(houseFrom(planets[p].sign, sign))).map(([name]) => name);
   const out = {};
   for (const planet of grahas.filter((g) => planets[g].dignity === 'debilitated')) {
@@ -305,7 +308,7 @@ function cancellations(chart) {
 function manglik(chart) {
   const mars = chart.planets.Mars;
   const from = {
-    Lagna: houseFrom(mars.sign, chart.ascendant.sign),
+    ...(chart.timeUnknown ? {} : { Lagna: houseFrom(mars.sign, chart.ascendant.sign) }),
     Moon: houseFrom(mars.sign, chart.planets.Moon.sign),
     Venus: houseFrom(mars.sign, chart.planets.Venus.sign),
   };
@@ -314,10 +317,12 @@ function manglik(chart) {
   if (['Aries', 'Scorpio', 'Capricorn'].includes(SIGNS[mars.sign])) relief.push('Mars in own or exaltation sign');
   const jupiter = aspectedHouses('Jupiter', chart.planets.Jupiter.house);
   if (jupiter.includes(mars.house)) relief.push('Jupiter aspects Mars');
-  if (jupiter.includes(7)) relief.push('Jupiter aspects the 7th house');
-  if (mars.house === 2 && ['Gemini', 'Virgo'].includes(SIGNS[mars.sign])) relief.push('Mars in the 2nd in a Mercury sign');
-  if ([1, 4, 7, 8, 12].includes(chart.planets.Saturn.house)) relief.push(`Saturn in house ${chart.planets.Saturn.house}`);
-  if (chart.weekday === 'Tuesday') relief.push('born on a Tuesday');
+  if (!chart.timeUnknown) {
+    if (jupiter.includes(7)) relief.push('Jupiter aspects the 7th house');
+    if (mars.house === 2 && ['Gemini', 'Virgo'].includes(SIGNS[mars.sign])) relief.push('Mars in the 2nd in a Mercury sign');
+    if ([1, 4, 7, 8, 12].includes(chart.planets.Saturn.house)) relief.push(`Saturn in house ${chart.planets.Saturn.house}`);
+    if (chart.weekday === 'Tuesday') relief.push('born on a Tuesday');
+  }
   return { from, refs, relief };
 }
 
@@ -367,6 +372,7 @@ function uncertain(chart) {
     const other = NAKSHATRAS[Math.floor(moon.across / NAKSHATRA_SPAN)];
     notes.push(`The Moon is at the edge of ${NAKSHATRAS[planets.Moon.nakshatra]}, next to ${other}, which would change every dasha`);
   }
+  if (chart.timeUnknown) return [...notes, ...birthDay(chart)];
   const ascendantAfter = (minutes) => ascendantAt(new Date(birth.date.getTime() + minutes * 60000), birth.latitude, birth.longitude);
   for (const [label, signOf] of [['Lagna', (x) => Math.floor(x / 30)], ['D9 Lagna', navamsa], ['D10 Lagna', dasamsa]]) {
     const here = signOf(chart.ascendant.longitude);
@@ -381,10 +387,32 @@ function uncertain(chart) {
   return notes;
 }
 
-// birth: { date: Date (UTC instant), latitude, longitude }
+// With no birth time the chart is for local noon, so anything that changes during the birth day is unsure.
+function birthDay(chart) {
+  const { birth, planets } = chart;
+  const [start, end] = [-12, 12].map((h) => positions(new Date(birth.date.getTime() + h * 3600000)).planets);
+  const notes = [];
+  for (const name of PLANETS) {
+    const [a, b] = [start[name].longitude, end[name].longitude];
+    if (Math.floor(a / 30) !== Math.floor(b / 30)) {
+      notes.push(`${name} changes sign on the birth day, from ${SIGNS[Math.floor(a / 30)]} to ${SIGNS[Math.floor(b / 30)]}`);
+    } else if (navamsa(a) !== navamsa(b)) {
+      notes.push(`${name}'s D9 sign changes during the birth day`);
+    }
+  }
+  const [first, last] = [start.Moon.longitude, end.Moon.longitude].map((x) => Math.floor(x / NAKSHATRA_SPAN) % 27);
+  if (first !== last) {
+    notes.push(`The Moon changes nakshatra on the birth day, from ${NAKSHATRAS[first]} to ${NAKSHATRAS[last]}, so the dasha may be wrong`);
+  }
+  notes.push(`Dasha dates are estimates, since the Moon moves about ${Math.round(planets.Moon.speed)}° in a day`);
+  return notes;
+}
+
+// birth: { date: Date (UTC instant), latitude, longitude, timeUnknown }
+// With timeUnknown the date is local noon, and houses are counted from the Moon (Chandra Lagna).
 export function buildChart(birth) {
   const raw = positions(birth.date, birth.latitude, birth.longitude);
-  const asc = placement(raw.ascendant);
+  const asc = placement(birth.timeUnknown ? raw.planets.Moon.longitude : raw.ascendant);
   const sun = raw.planets.Sun.longitude;
 
   const planets = {};
@@ -428,15 +456,16 @@ export function buildChart(birth) {
 
   const chart = {
     birth,
+    timeUnknown: Boolean(birth.timeUnknown),
     ayanamsa: raw.ayanamsa,
-    ascendant: { ...asc, d9: navamsa(raw.ascendant), d10: dasamsa(raw.ascendant) },
+    ascendant: birth.timeUnknown ? { ...asc, d9: null, d10: null } : { ...asc, d9: navamsa(raw.ascendant), d10: dasamsa(raw.ascendant) },
     planets,
     houses,
     rules,
     atmakaraka,
     ashtakavarga: ashtakavarga(signs),
     dasha: vimshottari(planets.Moon.longitude, birth.date),
-    functional: functionalRoles(asc.sign, rules),
+    functional: birth.timeUnknown ? null : functionalRoles(asc.sign, rules),
   };
   chart.weekday = weekday(birth.date, birth.latitude, birth.longitude);
   chart.uncertain = uncertain(chart);
