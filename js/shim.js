@@ -140,7 +140,13 @@
           controller.enqueue(encoder.encode('data: [DONE]\n\n'));
           controller.close();
         } catch (e) {
-          controller.error(e);
+          if (init.signal?.aborted) {
+            controller.error(e);
+            return;
+          }
+          say(controller, 'error', `\n\nThe AI could not finish this reply (${e.message}). Please try again, or reload the page.`);
+          controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+          controller.close();
         }
       },
     }), { headers: { 'Content-Type': 'text/event-stream' } });
