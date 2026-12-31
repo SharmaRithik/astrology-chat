@@ -27,6 +27,35 @@
     localStorage.setItem('astrology-chat:layout', '1');
   }
 
+  // The UI keeps its conversations in IndexedDB. Drop the birth details of any chat it no longer has.
+  const UI_DATABASE = 'LlamaUi';
+  async function prune() {
+    const chats = read(CHATS, {});
+    if (!Object.keys(chats).length || !indexedDB.databases) return;
+    // Opening a database that does not exist would create an empty one and break the UI's own setup.
+    if (!(await indexedDB.databases()).some((d) => d.name === UI_DATABASE)) return;
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open(UI_DATABASE);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      if (!db.objectStoreNames.contains('conversations')) return;
+      const ids = await new Promise((resolve, reject) => {
+        const request = db.transaction('conversations').objectStore('conversations').getAllKeys();
+        request.onsuccess = () => resolve(new Set(request.result));
+        request.onerror = () => reject(request.error);
+      });
+      const kept = Object.fromEntries(Object.entries(read(CHATS, {})).filter(([id]) => ids.has(id)));
+      write(CHATS, kept);
+    } finally {
+      db.close();
+    }
+  }
+  const tidy = () => prune().catch(() => {});
+  tidy();
+  document.addEventListener('visibilitychange', tidy);
+
   const json = (data, status = 200) => new Response(JSON.stringify(data), {
     status,
     headers: { 'Content-Type': 'application/json' },
@@ -146,6 +175,7 @@
     llm,
     start(details) {
       write(PENDING, details);
+      tidy();
     },
   };
 })();
