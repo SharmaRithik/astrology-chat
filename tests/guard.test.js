@@ -29,3 +29,9 @@ test('health tendencies are still answered by the model', () => {
     assert.equal(ask(q).answer, undefined, q);
   }
 });
+
+test('a message too long for the context gets a fixed reply', () => {
+  assert.match(ask('Tell me about my chart. '.repeat(80)).answer, /^That message is too long/);
+  assert.match(ask('मेरी कुंडली के बारे में बताइए। '.repeat(60)).answer, /^यह संदेश/);
+  assert.equal(ask('Tell me about my chart.').answer, undefined);
+});

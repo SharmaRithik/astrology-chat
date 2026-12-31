@@ -32,9 +32,17 @@ const DECLINE = {
     + 'झुकाव दिखाती है। सेहत के लिए डॉक्टर से मिलिए। आपकी कुंडली के किसी और हिस्से पर बात करके मुझे खुशी होगी।',
 };
 
-function decline(question) {
-  if (/[\u0900-\u097F]/.test(question)) return DECLINE.hindi;
-  return HINGLISH.test(question) ? DECLINE.hinglish : DECLINE.english;
+// A longer message would not fit beside the chart in the model's context.
+const LONGEST = 1500;
+const TOO_LONG = {
+  english: `That message is too long for the AI on this device. Please ask in a few sentences, under ${LONGEST} characters.`,
+  hinglish: `Yeh sandesh is device par AI ke liye bahut lamba hai. Kripya kuch vaakyon mein poochiye, ${LONGEST} aksharon se kam.`,
+  hindi: `यह संदेश इस डिवाइस पर AI के लिए बहुत लंबा है। कृपया कुछ वाक्यों में पूछिए, ${LONGEST} अक्षरों से कम।`,
+};
+
+function inLanguageOf(question, replies) {
+  if (/[\u0900-\u097F]/.test(question)) return replies.hindi;
+  return HINGLISH.test(question) ? replies.hinglish : replies.english;
 }
 
 // A report always ends with the Ketu row of its planet table.
@@ -52,7 +60,10 @@ export function turn(details, messages, now = new Date(), timeZone = Intl.DateTi
     .map((m) => ({ role: m.role, content: m.role === 'assistant' ? text(m.content).replace(REPORT, '') : text(m.content) }));
   const last = chat.at(-1);
   if (last?.role === 'user' && (ABOUT_DEATH.test(last.content) || ABOUT_MEDICINE.test(last.content))) {
-    return { system: '', history: [], report: '', answer: decline(last.content) };
+    return { system: '', history: [], report: '', answer: inLanguageOf(last.content, DECLINE) };
+  }
+  if (last?.role === 'user' && last.content.length > LONGEST) {
+    return { system: '', history: [], report: '', answer: inLanguageOf(last.content, TOO_LONG) };
   }
   const found = last?.role === 'user' && !ABOUT_BIRTH.test(last.content) ? findDate(last.content, now, timeZone) : null;
   const s = session(details, now, timeZone, found && !found.today ? found.date : null);
