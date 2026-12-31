@@ -59,8 +59,9 @@ The fixtures come from Swiss Ephemeris and use made-up births.
 The model is a GGUF attached to a GitHub release, so it never enters git history.
 
 1. Create the release named in `MODEL_TAG` in `.github/workflows/pages.yml` and attach the GGUF (or its split parts). Do this before the first push, or the build cannot find the model.
-2. In the repository settings, set Pages to deploy from GitHub Actions.
-3. Push to `main`. Every push rebuilds the site with that model.
+2. Write each file's sha256 to `model.sha256` with `shasum -a 256 *.gguf`. The build stops if a downloaded file does not match.
+3. In the repository settings, set Pages to deploy from GitHub Actions.
+4. Push to `main`. Every push rebuilds the site with that model.
 
 ## License
 
