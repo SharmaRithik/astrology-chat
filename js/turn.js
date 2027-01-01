@@ -2,7 +2,7 @@
 
 import { findDate, findTime } from './dates.js';
 import { focus } from './focus.js';
-import { DETAILS_HINT, dayReport, dayVerdict, daySummary, midday } from './report.js';
+import { DETAILS_HINT, VERDICTS, dayReport, dayVerdict, daySummary, midday } from './report.js';
 import { session } from './session.js';
 
 // Questions that ask how a day goes or when to do something, in English, Hindi or Hinglish.
@@ -82,23 +82,20 @@ const DAY_REPLY_TOKENS = 120;
 const STYLE = 'STYLE: Answer in 2 to 4 short sentences in everyday words. Use an astrology term only if you explain it in a '
   + 'few words. If the person asks for more detail, give it.';
 
-// The prompt for a day question. The summary above the reply already gives the times, so the model gets only the
-// day's tone in plain words: nothing to copy, convert or mix up with the birth chart.
-const TONE = {
-  good: 'a good day for them, a good time to get things moving',
-  mixed: 'a mixed day for them, fine for most things, with some better hours',
-  quiet: 'a quiet day for them, better for routine work than big decisions',
-};
+// The prompt for a day question. The summary above the reply already gives the verdict and the times, so the model
+// gets the day's facts in plain words and is asked only for advice: nothing to copy, convert or mix up with the chart.
 function dayPrompt(day, today, name) {
   const { moon, star } = midday(today);
+  const verdict = dayVerdict(today);
   return [
     'You are a kind Vedic astrologer. Describe tendencies, not fixed fate.',
-    `The person${name ? `, ${name},` : ''} asked how ${day} will go. They already see a short summary above your reply with the `
-      + 'best times and the times to avoid.',
-    `FACTS: It is ${TONE[dayVerdict(today)]}. The Moon is ${moon.good ? 'well placed' : 'not well placed'} for them, and the `
-      + `day's star is ${star.tara.good ? 'favourable' : 'not favourable'} for them.`,
-    'Write 1 or 2 short sentences in everyday words on what the day suits and how to make the most of it. Do not give any '
-      + 'clock times, and do not use astrology terms. Reply in the language of the question.',
+    `The person${name ? `, ${name},` : ''} asked how ${day} will go. Above your reply they already see "${VERDICTS[verdict]}" `
+      + 'with the best and less favorable times.',
+    `FACTS: ${moon.good ? 'Their mood and focus should be steady' : 'Their mood and focus may be less steady than usual'}. `
+      + `${star.tara.good ? 'It is a supportive day for new commitments' : 'It is a weaker day for new commitments'}.`,
+    'In 1 or 2 short sentences, give practical advice for the day: what to do and what to hold off on. Do not describe the '
+      + `day again, and do not call it better or worse than a ${verdict} day. Do not give clock times or use astrology terms. `
+      + 'Reply in the language of the question.',
   ].join('\n');
 }
 

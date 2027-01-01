@@ -32,10 +32,10 @@ export function dayVerdict(day) {
   return ['quiet', 'mixed', 'good'][[moon.good, star.tara.good].filter(Boolean).length];
 }
 
-const VERDICTS = {
-  good: 'A good day for you, a good time to get things moving.',
-  mixed: 'A mixed day for you: fine for most things, with some better hours.',
-  quiet: 'A quiet day for you, better for routine work than big decisions.',
+export const VERDICTS = {
+  good: 'A good day. A fine time to get things moving.',
+  mixed: 'A mixed day. Take things at a steady pace and leave room for changes.',
+  quiet: 'A quiet day. Better for routine work than big decisions.',
 };
 
 // Good times after this local hour are left out of the summary, since most people are asleep.
@@ -47,13 +47,14 @@ export const DETAILS_HINT = '_Say "show details" for the full panchang._';
 // The day's calendar date in the time zone, for reading a clock time on it.
 const dateOf = (day, timeZone) => new Intl.DateTimeFormat('en-CA', { timeZone }).format(day.sunrise);
 
-// The good times up to 22:00, with overlapping windows, such as Abhijit inside a good choghadiya, read as one.
+// The good times, ending by 22:00, with overlapping windows, such as Abhijit inside a good choghadiya, read as one.
 function bestWindows(day, timeZone) {
   const latest = +localToUtc(dateOf(day, timeZone), LATEST, timeZone);
   return goodTimes(day).filter((w) => w.start < latest).reduce((out, w) => {
     const last = out.at(-1);
-    if (last && w.start <= last.end + 60000) last.end = Math.max(last.end, w.end);
-    else out.push({ start: w.start, end: w.end });
+    const end = Math.min(w.end, latest);
+    if (last && w.start <= last.end + 60000) last.end = Math.max(last.end, end);
+    else out.push({ start: w.start, end });
     return out;
   }, []);
 }
@@ -88,7 +89,7 @@ export function daySummary({ day }, place, timeZone, time = null) {
   const check = time && checkTime(day, time, timeZone);
   const better = check?.nearest.length ? ` Better: ${check.nearest.map(span).join(' or ')}.` : '';
   let answer = '';
-  if (check?.kind === 'avoid') answer = `**${t(check.at)} falls in a time to avoid starting anything new (${span(check.window)}).**${better}`;
+  if (check?.kind === 'avoid') answer = `**${t(check.at)} falls in a less favorable time (${span(check.window)}).**${better}`;
   if (check?.kind === 'good') answer = `**${t(check.at)} is one of the day's best times (${span(check.window)}).**`;
   if (check?.kind === 'missing') answer = `**${time} does not happen on this day, because the clocks move forward then.**`;
   if (check?.kind === 'neutral') answer = `**${t(check.at)} is neither one of the best times nor one to avoid.**${better}`;
@@ -98,8 +99,8 @@ export function daySummary({ day }, place, timeZone, time = null) {
     ...(answer ? [answer, ''] : []),
     `**${VERDICTS[dayVerdict(day)]}**`,
     '',
-    `- **Best times:** ${best.join(', ') || 'none today'}`,
-    `- **Avoid starting anything new:** ${avoid.join(', ')}`,
+    `- **Best times:** ${best.join(' · ') || 'none today'}`,
+    `- **Less favorable times:** ${avoid.join(' · ')}`,
     ...(day.zone && day.zone !== timeZone ? ['', `_Times are in your device's time zone, ${timeZone}, not ${day.zone}._`] : []),
     '',
     DETAILS_HINT,
