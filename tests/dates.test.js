@@ -93,6 +93,13 @@ test('no good time falls inside a time to avoid', () => {
   }
 });
 
+test('a report without a birth time has no Lagna column', () => {
+  const report = ask('How is tomorrow?', { ...details, time: '', timeUnknown: true }).report;
+  assert.match(report, /\| Planet \| Sign \| From Moon \|/);
+  assert.doesNotMatch(report, /From Lagna/);
+  assert.match(ask('How is tomorrow?').report, /From Lagna/);
+});
+
 test('today and tomorrow are different days when the device is far from the city', () => {
   const when = new Date('2027-01-05T00:00:00Z');
   const head = (q) => turn(details, [{ role: 'user', content: q }], when, 'America/Los_Angeles').report.split('\n')[0];

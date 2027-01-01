@@ -18,7 +18,8 @@ export function tone(name, t) {
 const NODES = ['Rahu', 'Ketu'];
 
 // view: { day, moment } for one date, from session(); place: the current city's name.
-export function dayReport({ day, moment }, place, timeZone) {
+// timeUnknown: the birth time is unknown, so there is no Lagna to count from.
+export function dayReport({ day, moment }, place, timeZone, timeUnknown = false) {
   const { time: t, range } = clock(timeZone, day.sunrise);
   const spans = (list, describe) => list.map((p, i) => `${describe(p)}${p.until ? ` until ${t(p.until)}` : i ? '' : ' all day'}`).join(', then ');
   const good = goodTimes(day).map((w) => `${range(new Date(w.start), new Date(w.end))} (${w.names.join(', ')})`);
@@ -30,7 +31,7 @@ export function dayReport({ day, moment }, place, timeZone) {
   const rows = PLANETS.filter((p) => p !== 'Moon').map((name) => {
     const x = moment.planets[name];
     const retro = x.retrograde && !NODES.includes(name) ? ' (R)' : '';
-    return `| ${name} | ${SIGNS[x.sign]}${retro} | ${x.fromLagna} | ${x.fromMoon} | ${x.sav} | ${tone(name, x)} |`;
+    return `| ${name} | ${SIGNS[x.sign]}${retro} |${timeUnknown ? '' : ` ${x.fromLagna} |`} ${x.fromMoon} | ${x.sav} | ${tone(name, x)} |`;
   });
 
   return [
@@ -45,8 +46,8 @@ export function dayReport({ day, moment }, place, timeZone) {
     `- **Nakshatra:** ${spans(day.nakshatras, (p) => `${NAKSHATRAS[p.nakshatra]} (Tara ${p.tara.name}, ${p.tara.good ? 'good' : 'not good'})`)}`,
     ...(over.length ? [`- **Transits:** ${over.join(' · ')}`] : []),
     '',
-    '| Planet | Sign | From Lagna | From Moon | Points | For you |',
-    '|---|---|--:|--:|--:|---|',
+    `| Planet | Sign |${timeUnknown ? '' : ' From Lagna |'} From Moon | Points | For you |`,
+    `|---|---|${timeUnknown ? '' : '--:|'}--:|--:|---|`,
     ...rows,
     '',
     '',

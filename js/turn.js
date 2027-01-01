@@ -89,7 +89,7 @@ export function turn(details, messages, now = new Date(), timeZone = Intl.DateTi
   // There is no day to report where the Sun does not rise or set.
   if (view?.day && ABOUT_A_DAY.test(last.content)) {
     // The question names its day, so it stands alone.
-    const report = dayReport(view, s.here.label, timeZone);
+    const report = dayReport(view, s.here.label, timeZone, s.chart.timeUnknown);
     const day = report.split('\n')[0].slice(5).split(' · ')[0];
     const note = `DAY QUESTION: the person asked about ${day} and already sees a table for it above your reply, with its good `
       + `times, times to avoid and planets. In 4 to 6 sentences, explain from the ${found.today ? 'TODAY' : 'DAY ASKED ABOUT'} `
