@@ -75,6 +75,9 @@ const HEADING_DATE = /^#### \w+, (\d{1,2} \w{3} \d{4}) · /;
 // Words that make a clock time in a question a question about that time, when it names no date.
 const ABOUT_A_TIME = /\b(?:ok|okay|fine|right|start|begin|schedule|book|should|can i|safe|theek|thik|sahi)\b|ठीक|सही/i;
 
+// A day reply is a sentence or two; this leaves room to finish the second.
+const DAY_REPLY_TOKENS = 120;
+
 // The prompt for a day question. The summary above the reply already gives the times, so the model gets only the
 // day's tone in plain words: nothing to copy, convert or mix up with the birth chart.
 const TONE = {
@@ -99,8 +102,8 @@ const text = (content) => (typeof content === 'string'
   ? content
   : (content ?? []).filter((p) => p.type === 'text').map((p) => p.text).join('\n'));
 
-// messages: the chat so far, as the UI sends it. Returns { system, history, report, answer }, where report is ''
-// or markdown, and answer, when set, is the whole reply and the model is not run.
+// messages: the chat so far, as the UI sends it. Returns { system, history, report, answer, limit }, where report is ''
+// or markdown, answer, when set, is the whole reply and the model is not run, and limit, when set, caps the reply's tokens.
 export function turn(details, messages, now = new Date(), timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone) {
   const raw = messages.filter((m) => m.role === 'user' || m.role === 'assistant').map((m) => ({ role: m.role, content: text(m.content) }));
   const chat = raw.map((m) => (m.role === 'assistant' ? { ...m, content: m.content.replace(REPORT, '') } : m));
@@ -142,7 +145,7 @@ export function turn(details, messages, now = new Date(), timeZone = Intl.DateTi
     // The question names its day, so it stands alone.
     const report = daySummary(view, s.here.label, timeZone);
     const day = report.split('\n')[0].slice(5).split(' · ')[0];
-    return { system: dayPrompt(day, view.day, details.name), history: [last], report };
+    return { system: dayPrompt(day, view.day, details.name), history: [last], report, limit: DAY_REPLY_TOKENS };
   }
 
   const earlier = chat.slice(0, -1).filter((m) => m.role === 'user').slice(-EARLIER).map((m) => `"${m.content.slice(0, 200)}"`);

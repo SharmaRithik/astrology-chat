@@ -134,7 +134,7 @@
     const body = JSON.parse(init.body);
     const details = detailsFor(init.headers);
     if (!details) return error('Start a new chat and enter your birth details first.', 400);
-    const { system, history, report, answer } = (await turns).turn(details, body.messages);
+    const { system, history, report, answer, limit } = (await turns).turn(details, body.messages);
     const encoder = new TextEncoder();
     const send = (controller, chunk) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(chunk)}\n\n`));
     const say = (controller, id, content) => send(controller, {
@@ -149,7 +149,8 @@
           } else {
             // The day report comes first, while the model reads the prompt.
             if (report) say(controller, 'report', report);
-            const chunks = await (await llm).stream(system, history, body, init.signal);
+            const options = limit ? { ...body, max_tokens: Math.min(body.max_tokens > 0 ? body.max_tokens : limit, limit) } : body;
+            const chunks = await (await llm).stream(system, history, options, init.signal);
             for await (const chunk of chunks) send(controller, chunk);
           }
           controller.enqueue(encoder.encode('data: [DONE]\n\n'));
