@@ -51,6 +51,13 @@ function nearest(today, month, day) {
   return valid(year, month, day) ? iso(year, month, day) : null;
 }
 
+// A two-digit year is the one nearest today: 26 is 2026, 98 is 1998.
+function fullYear(y, today) {
+  if (y.length !== 2) return +y;
+  const year = 2000 + +y;
+  return year > today[0] + 50 ? year - 100 : year;
+}
+
 // Slashed dates are day first, except on American time zones where they are month first.
 function explicit(text, today, monthFirst) {
   let m = text.match(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/);
@@ -70,7 +77,7 @@ function explicit(text, today, monthFirst) {
     const [a, b, y] = m[1] ? [m[1], m[2], m[3]] : [m[4], m[5], m[6]];
     if (!y && NOT_A_DATE.test(`${a}/${b}`)) return null;
     const [day, month] = monthFirst ? [+b, +a] : [+a, +b];
-    const year = y ? (y.length === 2 ? 2000 + +y : +y) : null;
+    const year = y ? fullYear(y, today) : null;
     if (year) return valid(year, month, day) ? iso(year, month, day) : null;
     return nearest(today, month, day);
   }

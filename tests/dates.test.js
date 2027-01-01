@@ -69,3 +69,8 @@ test('Kal Sarp is a yoga, not tomorrow', () => {
   assert.equal(ask('Is kal sarp dosh bad for me?').report, '');
   assert.equal(dateOf('kal kaisa rahega?'), '2026-12-30');
 });
+
+test('a two-digit year is the one nearest today', () => {
+  assert.equal(dateOf('How was 15/08/98?'), '1998-08-15');
+  assert.equal(dateOf('How is 1/2/27 for me?'), '2027-02-01');
+});
