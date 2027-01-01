@@ -66,10 +66,12 @@ export async function prepare(system) {
 export async function stream(system, history, options, signal) {
   await load();
   const limit = (await gpu) ? MAX_TOKENS : CPU_MAX_TOKENS;
+  // The UI sends -1 for no limit; the device limit still applies.
+  const asked = Number(options.max_tokens);
   return wllama.createChatCompletion({
     messages: [{ role: 'system', content: system }, ...history],
     stream: true,
-    max_tokens: Math.min(options.max_tokens ?? limit, limit),
+    max_tokens: asked > 0 ? Math.min(asked, limit) : limit,
     ...SAMPLING,
     abortSignal: signal,
   });
