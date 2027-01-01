@@ -2,6 +2,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { transits } from '../js/chart.js';
 import { session } from '../js/session.js';
 
 const ZONE = 'Asia/Kolkata';
@@ -37,4 +38,16 @@ test('a timed chart is unchanged', () => {
   assert.equal(timed.chart.timeUnknown, false);
   assert.match(timed.system, /^Lagna: \w+ [\d.]+°/m);
   assert.ok(timed.chart.functional);
+});
+
+test('transits are never over an Ascendant', () => {
+  let overMoon = 0;
+  for (let day = 0; day < 30; day++) {
+    const now = transits(chart, new Date(NOW.getTime() + day * 86400000));
+    for (const p of Object.values(now.planets)) {
+      assert.ok(!p.conjunctions.includes('Ascendant'));
+      if (p.conjunctions.includes('Moon')) overMoon += 1;
+    }
+  }
+  assert.ok(overMoon > 0);
 });

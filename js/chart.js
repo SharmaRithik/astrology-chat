@@ -487,7 +487,7 @@ export function transits(chart, date) {
     const { longitude, speed } = raw.planets[name];
     const sign = Math.floor(longitude / 30);
     const conjunctions = PLANETS.filter((natal) => separation(longitude, chart.planets[natal].longitude) <= 5);
-    if (separation(longitude, chart.ascendant.longitude) <= 5) conjunctions.push('Ascendant');
+    if (!chart.timeUnknown && separation(longitude, chart.ascendant.longitude) <= 5) conjunctions.push('Ascendant');
     now[name] = {
       longitude,
       sign,
