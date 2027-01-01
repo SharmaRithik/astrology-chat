@@ -46,13 +46,6 @@ export function load(onProgress = () => {}) {
 
 export const isLoaded = () => wllama.isModelLoaded();
 
-// Whether the model is already in the browser's cache, checked without the network.
-export async function isDownloaded() {
-  const m = await info;
-  const url = new URL(m.files[0], MODEL_DIR).href;
-  return (await wllama.modelManager.getModels()).some((model) => model.url === url);
-}
-
 // One completion at a time: a second one waits until the first has finished.
 let idle = Promise.resolve();
 async function acquire() {

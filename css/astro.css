@@ -98,8 +98,6 @@ html.astro-new .chat-screen > div:has(> .chat-screen-form-wrapper) { translate: 
 .astro-card .astro-forget[data-armed] { color: var(--destructive); }
 .astro-card .astro-edit { grid-column: 1 / -1; justify-self: start; margin-top: 0; background: var(--secondary); color: var(--secondary-foreground); }
 
-.astro-size { margin: 0.75rem 0 0; color: var(--muted-foreground); }
-.astro-size:empty { display: none; }
 .astro-error { margin: 0.75rem 0 0; color: var(--destructive); }
 .astro-error:empty { display: none; }
 .astro-started .astro-lead { display: none; }
