@@ -167,6 +167,20 @@ function fill() {
 
 const STORED = [DETAILS, 'astrology-chat:pending', 'astrology-chat:chats'];
 
+// Why the AI did not load, in plain words. A full disk or a browser's storage limit gets its own message.
+async function loadError(e) {
+  const text = `${e?.name ?? ''} ${e?.message ?? ''}`;
+  if (!/quota|storage|space|disk/i.test(text)) return `Could not load the AI: ${e?.message ?? e}`;
+  let size = '';
+  try {
+    size = ` (${Math.round((await (await llm).info).bytes / 1e6)} MB)`;
+  } catch {
+    size = '';
+  }
+  return `This browser does not have room to keep the AI${size}. Free up some space on this device, or try another `
+    + 'browser or window, then reload the page. A private window may allow less storage than a normal one.';
+}
+
 async function showSize() {
   try {
     const model = await llm;
@@ -244,7 +258,8 @@ form.addEventListener('submit', async (event) => {
     setReady(true);
     document.querySelector('.conversation-chat-form textarea')?.focus();
   } catch (e) {
-    if (run === sessionId) progressTo(0, `Could not load the AI: ${e.message}`);
+    const message = await loadError(e);
+    if (run === sessionId) progressTo(0, message);
   }
 });
 
@@ -306,7 +321,7 @@ async function warm() {
     await model.load((f) => { banner.textContent = `Loading the AI: ${Math.round(f * 100)}%`; });
     banner.hidden = true;
   } catch (e) {
-    banner.textContent = `Could not load the AI: ${e.message}`;
+    banner.textContent = await loadError(e);
   }
 }
 
