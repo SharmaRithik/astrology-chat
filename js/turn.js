@@ -1,6 +1,6 @@
 // One reply: the prompt for the model, and a day report shown before its answer when the question is about a day.
 
-import { findDate } from './dates.js';
+import { findDate, findTime } from './dates.js';
 import { focus } from './focus.js';
 import { DETAILS_HINT, dayReport, dayVerdict, daySummary, midday } from './report.js';
 import { session } from './session.js';
@@ -72,6 +72,9 @@ const ONLY_DETAILS = /^\s*(?:please\s+)?(?:show|give|see|send)?\s*(?:me\s+)?(?:t
 // The date in the heading of a summary or report ("#### Friday, 1 Jan 2027 · ...").
 const HEADING_DATE = /^#### \w+, (\d{1,2} \w{3} \d{4}) · /;
 
+// Words that make a clock time in a question a question about that time, when it names no date.
+const ABOUT_A_TIME = /\b(?:ok|okay|fine|right|start|begin|schedule|book|should|can i|safe|theek|thik|sahi)\b|ठीक|सही/i;
+
 // The prompt for a day question. The summary above the reply already gives the times, so the model gets only the
 // day's tone in plain words: nothing to copy, convert or mix up with the birth chart.
 const TONE = {
@@ -110,6 +113,7 @@ export function turn(details, messages, now = new Date(), timeZone = Intl.DateTi
   }
   const dateIn = (content) => (ABOUT_BIRTH.test(content) ? null : findDate(content, now, timeZone));
   let found = last?.role === 'user' ? dateIn(last.content) : null;
+  const time = last?.role === 'user' && !ABOUT_BIRTH.test(last.content) ? findTime(last.content) : null;
   const wantsDetails = last?.role === 'user'
     && (PANCHANG.test(last.content) || ONLY_DETAILS.test(last.content) || Boolean(found && DETAILS.test(last.content)));
   // "Show details" with no date of its own is about the day of the summary just before it, as that summary dated it.
@@ -117,6 +121,10 @@ export function turn(details, messages, now = new Date(), timeZone = Intl.DateTi
   if (!found && wantsDetails && HEADING_DATE.test(summary)) found = findDate(summary.match(HEADING_DATE)[1], now, timeZone);
   // "Panchang" on its own is today's.
   if (!found && wantsDetails) found = findDate('today', now, timeZone);
+  // A time beside a date asks about that time, however it is worded. One with no date, such as "Is 11 AM okay for my
+  // meeting?", asks about today's.
+  const aboutTime = Boolean(time && (found || ABOUT_A_DAY.test(last.content) || ABOUT_A_TIME.test(last.content)));
+  if (!found && aboutTime) found = findDate('today', now, timeZone);
   if (found?.invalid) {
     return { system: '', history: [], report: '', answer: inLanguageOf(last.content, NO_SUCH_DATE)(found.invalid) };
   }
@@ -128,6 +136,8 @@ export function turn(details, messages, now = new Date(), timeZone = Intl.DateTi
   if (view?.day && wantsDetails) {
     return { system: '', history: [], report: '', answer: dayReport(view, s.here.label, timeZone, s.chart.timeUnknown) };
   }
+  // A question about a time is answered in code alone: a model that reads "11 AM" in the question can still call it good.
+  if (view?.day && aboutTime) return { system: '', history: [], report: '', answer: daySummary(view, s.here.label, timeZone, time) };
   if (view?.day && ABOUT_A_DAY.test(last.content)) {
     // The question names its day, so it stands alone.
     const report = daySummary(view, s.here.label, timeZone);

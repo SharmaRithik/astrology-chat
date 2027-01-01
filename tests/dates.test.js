@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { findDate } from '../js/dates.js';
+import { findDate, findTime } from '../js/dates.js';
 import { goodTimes } from '../js/context.js';
 import { session } from '../js/session.js';
 import { turn } from '../js/turn.js';
@@ -171,8 +171,55 @@ test('a summary from earlier in the chat is not sent back to the model', () => {
   assert.equal(history[1].content, 'A calm day.');
 });
 
+test('clock times in a question', () => {
+  const cases = { '11 AM': '11:00', 'at 9.30 pm': '21:30', '14:00': '14:00', 'noon': '12:00', 'shaam 6 baje': '18:00', '11 baje subah': '11:00', 'raat 12 baje': '00:00' };
+  for (const [text, time] of Object.entries(cases)) assert.equal(findTime(text), time, text);
+  for (const text of ['at 11', '1 Jan 2027', '24/7', '13 pm']) assert.equal(findTime(text), null, text);
+});
+
 const laHere = { ...details, place: la, here: la };
 const laAsk = (chat, when) => turn(laHere, chat, when, 'America/Los_Angeles');
+
+test('a question about a time of day is answered in code, without the model', () => {
+  const when = new Date('2027-01-01T18:00:00Z');
+  const reply = laAsk([{ role: 'user', content: 'Is 11 AM a good time for my interview on 1 Jan 2027?' }], when);
+  assert.equal(reply.system, '');
+  assert.match(reply.answer, /\*\*11:00 falls in a time to avoid starting anything new \(\d\d:\d\d-\d\d:\d\d\)\.\*\* Better: \d\d:\d\d-\d\d:\d\d/);
+  assert.match(laAsk([{ role: 'user', content: 'Is 11 AM good for my meeting?' }], when).answer, /^#### Friday, 1 Jan 2027/);
+});
+
+// The windows a summary shows, in minutes of its day.
+function shown(summary, label) {
+  const line = summary.split('\n').find((l) => l.startsWith(`- **${label}:**`));
+  return [...line.matchAll(/(\d\d):(\d\d)-(\d\d):(\d\d)( next day)?/g)].map(([, a, b, c, d, next]) => [+a * 60 + +b, +c * 60 + +d + (next ? 1440 : 0)]);
+}
+
+test('every time of the day gets an answer that agrees with the windows shown', () => {
+  const when = new Date('2027-01-01T18:00:00Z');
+  const times = [...Array(24).keys()].map((h) => `${String(h).padStart(2, '0')}:00`);
+  const first = laAsk([{ role: 'user', content: 'How is 1 Jan 2027?' }], when).report;
+  // Each window's first and last minute too, where a rounding slip would show.
+  for (const [a, b] of [...shown(first, 'Best times'), ...shown(first, 'Avoid starting anything new')]) {
+    for (const m of [a, b - 1, b]) if (m < 1440) times.push(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
+  }
+  const kinds = new Set();
+  for (const time of times) {
+    const { answer, system } = laAsk([{ role: 'user', content: `Is ${time} good for my meeting on 1 Jan 2027?` }], when);
+    assert.equal(system, '', time);
+    const minutes = +time.slice(0, 2) * 60 + +time.slice(3);
+    const inside = (label) => shown(answer, label).some(([a, b]) => minutes >= a && minutes < b);
+    const expected = inside('Avoid starting anything new') ? 'falls in a time to avoid' : inside('Best times') ? "is one of the day's best times" : 'is neither one of the best times nor one to avoid';
+    assert.ok(answer.includes(`**${time} ${expected}`), `${time}: ${answer.split('\n')[2]}`);
+    kinds.add(expected);
+  }
+  assert.equal(kinds.size, 3);
+});
+
+test('Hinglish times with minutes, and midnight', () => {
+  assert.equal(findTime('shaam 6:30 baje'), '18:30');
+  assert.equal(findTime('raat 12:30 baje'), '00:30');
+  assert.equal(findTime('subah 9:15 baje'), '09:15');
+});
 
 test('panchang on its own is today\'s full report', () => {
   assert.match(ask('Panchang').answer, /^#### Tuesday, 29 Dec 2026 · New Delhi, India\n\nSunrise/);
@@ -215,4 +262,21 @@ test('asking for detail on another topic is not a day report', () => {
   assert.equal(reply.answer, undefined);
   assert.equal(reply.report, '');
   assert.match(reply.system, /FOCUS for this question \(career and work\)/);
+});
+
+test('a time beside a date is answered in code however the question is worded', () => {
+  const when = new Date('2027-01-01T18:00:00Z');
+  for (const q of ['Is 11 AM okay on 1 Jan 2027?', 'Should I start at 11 AM on 1 Jan 2027?', '11 AM on 1 Jan 2027?', 'Can I book it for 11 AM?', 'Is 11 AM fine for the call?']) {
+    const reply = laAsk([{ role: 'user', content: q }], when);
+    assert.equal(reply.system, '', q);
+    assert.match(reply.answer, /\*\*11:00 falls in a time to avoid/, q);
+  }
+  // A time mentioned in passing, with no date and no question about it, is left to the model.
+  assert.equal(laAsk([{ role: 'user', content: 'I wake up at 6 AM, what does my chart say about my health?' }], when).answer, undefined);
+});
+
+test('a time the clocks skip is explained', () => {
+  const reply = laAsk([{ role: 'user', content: 'Is 2:30 AM good on 14 March 2027?' }], new Date('2027-03-10T18:00:00Z'));
+  assert.equal(reply.system, '');
+  assert.match(reply.answer, /^#### Sunday, 14 Mar 2027[\s\S]*\*\*02:30 does not happen on this day, because the clocks move forward then\.\*\*/);
 });

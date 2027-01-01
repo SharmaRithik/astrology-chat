@@ -85,6 +85,33 @@ function explicit(text, today, monthFirst) {
   return null;
 }
 
+// Parts of the day that make a Hinglish "11 baje" a clock time.
+const PART_OF_DAY = { subah: 'am', savere: 'am', dopahar: 'pm', shaam: 'pm', sham: 'pm', raat: 'pm' };
+
+// A clock time in a question, as 'HH:MM': "11 AM", "9.30 pm", "14:00", "noon", "shaam 6 baje". A bare "at 11" could be
+// either half of the day, so it is not read.
+export function findTime(text) {
+  const clock = (hour, minute, half) => {
+    if (hour < 1 || hour > 12 || minute > 59) return null;
+    const h = half === 'am' ? hour % 12 : (hour % 12) + 12;
+    return `${pad(h)}:${pad(minute)}`;
+  };
+  let m = text.match(/\b(\d{1,2})(?:[:.](\d{2}))?\s*([ap])\.?m\b/i);
+  if (m) return clock(+m[1], +(m[2] ?? 0), `${m[3].toLowerCase()}m`);
+  const part = Object.keys(PART_OF_DAY).join('|');
+  m = text.match(new RegExp(`\\b(?:(${part})\\s+)?(\\d{1,2})(?:[:.](\\d{2}))?\\s*baje\\b(?:\\s+(${part}))?`, 'i'));
+  const when = m && (m[1] ?? m[4])?.toLowerCase();
+  if (when) {
+    // Raat 12 is midnight.
+    const half = when === 'raat' && +m[2] === 12 ? 'am' : PART_OF_DAY[when];
+    return clock(+m[2], +(m[3] ?? 0), half);
+  }
+  m = text.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
+  if (m) return `${pad(+m[1])}:${m[2]}`;
+  if (/\bnoon\b/i.test(text)) return '12:00';
+  return null;
+}
+
 // Returns { date: 'YYYY-MM-DD', today: boolean } for the day the text asks about, { invalid: 'as written' } for a
 // date that does not exist, or null.
 export function findDate(text, now = new Date(), timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone) {

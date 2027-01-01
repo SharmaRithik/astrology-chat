@@ -44,7 +44,7 @@ const LATEST = '22:00';
 // The last line of a summary, which also marks where it ends.
 export const DETAILS_HINT = '_Say "show details" for the full panchang._';
 
-// The day's calendar date in the time zone.
+// The day's calendar date in the time zone, for reading a clock time on it.
 const dateOf = (day, timeZone) => new Intl.DateTimeFormat('en-CA', { timeZone }).format(day.sunrise);
 
 // The good times up to 22:00, with overlapping windows, such as Abhijit inside a good choghadiya, read as one.
@@ -58,15 +58,44 @@ function bestWindows(day, timeZone) {
   }, []);
 }
 
-// view: { day } for one date, from session(); place: the current city's name.
-export function daySummary({ day }, place, timeZone) {
-  const { range } = clock(timeZone, day.sunrise);
+// Whether a clock time ('HH:MM') on the day is one of its best times, one to avoid or neither, and for a time that
+// is not among the best, the two best windows nearest to it. kind is 'missing' for a time the clocks skipped.
+export function checkTime(day, time, timeZone) {
+  let at;
+  try {
+    at = +localToUtc(dateOf(day, timeZone), time, timeZone);
+  } catch {
+    return { at: null, kind: 'missing', window: null, nearest: [] };
+  }
+  // Windows are shown to the minute, so they are compared at the minute: 10:42 is inside 10:42-11:57.
+  const minute = (d) => Math.round(+d / 60000) * 60000;
+  const inside = (w) => at >= minute(w.start) && at < minute(w.end);
+  const best = bestWindows(day, timeZone);
+  const bad = day.avoid.find(inside);
+  const good = best.find(inside);
+  const distance = (w) => Math.max(+w.start - at, at - +w.end, 0);
+  const nearest = good ? [] : [...best].sort((a, b) => distance(a) - distance(b)).slice(0, 2).sort((a, b) => a.start - b.start);
+  return { at: new Date(at), kind: bad ? 'avoid' : good ? 'good' : 'neutral', window: bad ?? good ?? null, nearest };
+}
+
+// view: { day } for one date, from session(); place: the current city's name; time: a clock time the question asks
+// about, or null.
+export function daySummary({ day }, place, timeZone, time = null) {
+  const { time: t, range } = clock(timeZone, day.sunrise);
   const span = (w) => range(new Date(w.start), new Date(w.end));
   const best = bestWindows(day, timeZone).map(span);
   const avoid = [...day.avoid].sort((a, b) => a.start - b.start).map((w) => range(w.start, w.end));
+  const check = time && checkTime(day, time, timeZone);
+  const better = check?.nearest.length ? ` Better: ${check.nearest.map(span).join(' or ')}.` : '';
+  let answer = '';
+  if (check?.kind === 'avoid') answer = `**${t(check.at)} falls in a time to avoid starting anything new (${span(check.window)}).**${better}`;
+  if (check?.kind === 'good') answer = `**${t(check.at)} is one of the day's best times (${span(check.window)}).**`;
+  if (check?.kind === 'missing') answer = `**${time} does not happen on this day, because the clocks move forward then.**`;
+  if (check?.kind === 'neutral') answer = `**${t(check.at)} is neither one of the best times nor one to avoid.**${better}`;
   return [
     `#### ${day.weekday}, ${calendar(day.zone ?? timeZone).day(day.sunrise)} · ${place}`,
     '',
+    ...(answer ? [answer, ''] : []),
     `**${VERDICTS[dayVerdict(day)]}**`,
     '',
     `- **Best times:** ${best.join(', ') || 'none today'}`,
