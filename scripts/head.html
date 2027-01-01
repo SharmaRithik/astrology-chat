@@ -1,5 +1,5 @@
 		<title>Astrology Chat</title>
-		<meta http-equiv="Content-Security-Policy" content="connect-src 'self' blob: data: https://geocoding-api.open-meteo.com; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:">
+		<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob: data: https://geocoding-api.open-meteo.com; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
 		<script src="./sw.js"></script>
 		<script type="importmap">
 			{ "imports": { "astronomy-engine": "./vendor/astronomy.js", "@wllama/wllama": "./vendor/wllama/index.js" } }
