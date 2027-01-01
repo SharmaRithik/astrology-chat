@@ -183,6 +183,7 @@ function showForm() {
   fill();
   showSize();
   forget.hidden = !STORED.some((key) => localStorage.getItem(key) || sessionStorage.getItem(key));
+  forget.disabled = false;
   forget.textContent = 'Forget my details and chats';
   delete forget.dataset.armed;
   error.textContent = '';
@@ -260,8 +261,19 @@ forget.addEventListener('click', () => {
     localStorage.removeItem(key);
     sessionStorage.removeItem(key);
   });
+  forget.disabled = true;
+  forget.textContent = 'Deleting…';
   const request = indexedDB.deleteDatabase('LlamaUi');
-  request.onsuccess = request.onerror = request.onblocked = () => location.assign(location.pathname);
+  request.onsuccess = () => location.assign(location.pathname);
+  request.onblocked = () => {
+    error.textContent = 'Close this site in your other tabs to finish deleting your chats.';
+  };
+  request.onerror = () => {
+    forget.disabled = false;
+    forget.textContent = 'Forget my details and chats';
+    delete forget.dataset.armed;
+    error.textContent = `Your chats could not be deleted (${request.error?.message ?? 'unknown error'}). Please try again.`;
+  };
 });
 
 // Until the chart is set, keep the message box from sending.
