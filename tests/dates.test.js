@@ -108,6 +108,12 @@ test('today and tomorrow are different days when the device is far from the city
   assert.match(head('How is tomorrow?'), /Tuesday, 5 Jan 2027/);
 });
 
+test('a birthday is a day to report on, a birth date is not', () => {
+  assert.match(ask('How will my birthday tomorrow go?').report, /^#### Wednesday, 30 Dec 2026/);
+  assert.match(ask('kal mera janamdin hai, kaisa rahega?').report, /^#### Wednesday, 30 Dec 2026/);
+  assert.equal(ask('I was born on 15 Aug, how does that look?').report, '');
+});
+
 test('a recent date with no year is in the past, even across New Year', () => {
   const jan4 = new Date('2027-01-04T06:00:00Z');
   assert.equal(findDate('How was December 31?', jan4, ZONE).date, '2026-12-31');

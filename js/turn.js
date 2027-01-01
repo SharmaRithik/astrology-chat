@@ -9,7 +9,8 @@ import { session } from './session.js';
 const ABOUT_A_DAY = /\b(?:day|din|report|how|what about|look|go|good|best|bad|shubh|muhurat|muhurta|rahu|choghadiya|meeting|travel|interview|plan|auspicious|kya|kaisa|kaisi|kaise|rahega|rahegi|hoga|hogi)\b|दिन|कैसा|कैसी|कैसे|शुभ|मुहूर्त|रहेगा|रहेगी/i;
 
 // A date in a question about the birth is the birth date, not a day to report on.
-const ABOUT_BIRTH = /\bborn\b|\bbirth|\bjanam|जन्म/i;
+// A birthday is a day like any other.
+const ABOUT_BIRTH = /\bborn\b|\bbirth(?!days?\b)|\bjanam(?!\s*din)|जन्म(?!\s*दिन)/i;
 
 // Small models copy their earlier answers word for word, so the model sees only the earlier questions,
 // unless the person asks about the last answer itself.
