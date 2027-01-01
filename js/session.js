@@ -2,20 +2,14 @@
 
 import { buildChart, transits } from './chart.js';
 import { chartContext, formatBorn, systemPrompt } from './context.js';
-import { sunrises } from './ephemeris.js';
 import { localToUtc } from './geo.js';
 import { today } from './today.js';
 
-// Before sunrise, "today" means the calendar date, so use the panchang day that begins at this morning's sunrise.
-function dayFor(now, here, timeZone) {
-  const sun = sunrises(now, here.latitude, here.longitude);
-  const date = new Intl.DateTimeFormat('en-CA', { timeZone });
-  return sun && date.format(sun.next) === date.format(now) ? new Date(sun.next.getTime() + 60000) : now;
-}
+// The panchang day of a calendar date: the one that begins at that date's sunrise in the current city.
+const noonOf = (date, here, timeZone) => localToUtc(date, '12:00', here.timezone ?? timeZone);
 
-// The panchang day of a calendar date, taken at its local noon.
 export function dayOn(chart, date, here, timeZone) {
-  const noon = localToUtc(date, '12:00', timeZone);
+  const noon = noonOf(date, here, timeZone);
   return { date, day: today(chart, noon, here), moment: transits(chart, noon) };
 }
 
@@ -32,7 +26,8 @@ export function session(details, now = new Date(), timeZone = Intl.DateTimeForma
     timeUnknown,
   });
   const moment = transits(chart, now);
-  const day = today(chart, dayFor(now, here, timeZone), here);
+  // Today is the device's calendar date, even before sunrise.
+  const day = today(chart, noonOf(new Intl.DateTimeFormat('en-CA', { timeZone }).format(now), here, timeZone), here);
   const other = asked ? dayOn(chart, asked, here, timeZone) : null;
   const context = chartContext(chart, moment, { name, born: formatBorn(date, timeUnknown ? 'time unknown' : time), place: place.label }, {
     timeZone,

@@ -75,6 +75,20 @@ test('a two-digit year is the one nearest today', () => {
   assert.equal(dateOf('How is 1/2/27 for me?'), '2027-02-01');
 });
 
+const la = { label: 'Los Angeles, United States', latitude: 34.05, longitude: -118.24, timezone: 'America/Los_Angeles' };
+
+test('a day asked about is that date in the current city', () => {
+  assert.match(ask('How is 4 Jan for me?', { ...details, here: la }).report, /^#### Monday, 4 Jan 2027 · Los Angeles/);
+});
+
+test('today and tomorrow are different days when the device is far from the city', () => {
+  const when = new Date('2027-01-05T00:00:00Z');
+  const head = (q) => turn(details, [{ role: 'user', content: q }], when, 'America/Los_Angeles').report.split('\n')[0];
+  assert.match(head('How is today?'), /Monday, 4 Jan 2027/);
+  assert.match(head('How is 4 Jan for me?'), /Monday, 4 Jan 2027/);
+  assert.match(head('How is tomorrow?'), /Tuesday, 5 Jan 2027/);
+});
+
 test('a recent date with no year is in the past, even across New Year', () => {
   const jan4 = new Date('2027-01-04T06:00:00Z');
   assert.equal(findDate('How was December 31?', jan4, ZONE).date, '2026-12-31');
