@@ -27,6 +27,12 @@
   };
   // Details from before they were kept per tab.
   localStorage.removeItem(PENDING);
+  // Another tab deleted everything: drop this tab's waiting details too.
+  window.addEventListener('storage', (e) => {
+    if (e.key !== 'astrology-chat:forget' || !e.newValue) return;
+    sessionStorage.removeItem(PENDING);
+    location.assign(location.pathname);
+  });
 
   // Earlier visitors had the sidebar pinned open; start them with it hidden, once.
   if (localStorage.getItem('astrology-chat:layout') !== '1') {

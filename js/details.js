@@ -261,6 +261,9 @@ forget.addEventListener('click', () => {
     localStorage.removeItem(key);
     sessionStorage.removeItem(key);
   });
+  // Other tabs drop their waiting details and reload when they see this key, which is removed at once.
+  localStorage.setItem('astrology-chat:forget', String(Date.now()));
+  localStorage.removeItem('astrology-chat:forget');
   forget.disabled = true;
   forget.textContent = 'Deleting…';
   const request = indexedDB.deleteDatabase('LlamaUi');
