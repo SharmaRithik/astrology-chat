@@ -45,8 +45,6 @@ html.astro-new .chat-screen > div:has(> .chat-screen-form-wrapper) { translate: 
 .astro-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem 1rem; }
 .astro-card label { display: block; font-weight: 500; }
 .astro-card label span { color: var(--muted-foreground); font-weight: 400; }
-.astro-card .astro-check { display: flex; align-items: center; gap: 0.4rem; margin-top: 0.35rem; }
-.astro-card .astro-check input { display: inline-block; width: auto; margin: 0; padding: 0; accent-color: var(--astro-accent); }
 .astro-card input {
   display: block;
   box-sizing: border-box;

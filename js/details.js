@@ -21,9 +21,7 @@ card.innerHTML = `
         <ul role="listbox"></ul>
       </label>
       <label>Date of birth<input name="date" type="date" min="1902-01-01" required></label>
-      <label>Time of birth<input name="time" type="time" required>
-        <span class="astro-check"><input name="unknown" type="checkbox"> I don't know it</span>
-      </label>
+      <label>Time of birth <span>(optional)</span><input name="time" type="time"></label>
       <label class="astro-place astro-wide">Where are you today? <span>(for today's timings)</span>
         <input name="here" placeholder="Start typing a city" required>
         <ul role="listbox"></ul>
@@ -114,13 +112,6 @@ function placeField(input) {
   return field;
 }
 
-const { time: timeInput, unknown } = form.elements;
-const syncTime = () => {
-  timeInput.disabled = unknown.checked;
-  timeInput.required = !unknown.checked;
-};
-unknown.addEventListener('change', syncTime);
-
 const birthplace = placeField(form.elements.place);
 const here = placeField(form.elements.here);
 const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -158,9 +149,7 @@ function fill() {
     form.elements.name.value = saved.name;
     form.elements.date.value = saved.date;
     form.elements.time.value = saved.time;
-    unknown.checked = Boolean(saved.timeUnknown);
   }
-  syncTime();
 }
 
 const STORED = [DETAILS, 'astrology-chat:pending', 'astrology-chat:chats'];
@@ -207,7 +196,8 @@ form.addEventListener('submit', async (event) => {
     return;
   }
   const { name, date, time = '' } = Object.fromEntries(new FormData(form));
-  const timeUnknown = unknown.checked;
+  // An empty time means it is not known.
+  const timeUnknown = !time;
   const details = { name: name.trim(), date, time: timeUnknown ? '' : time, timeUnknown, place: birthplace.value, here: here.value };
   let current;
   try {
