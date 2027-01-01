@@ -54,3 +54,9 @@ test('a new topic replaces the one before it', () => {
 test('a question with no topic adds nothing', () => {
   assert.doesNotMatch(system('What is my moon sign?'), /FOCUS/);
 });
+
+test('a house of the chart is not the home', () => {
+  assert.doesNotMatch(system('Which house is Venus in?'), /parents and home/);
+  assert.match(system('What does my 10th house say about my career?'), /FOCUS for this question \(career and work\)/);
+  assert.match(system('Will I buy a house?'), /parents and home/);
+});

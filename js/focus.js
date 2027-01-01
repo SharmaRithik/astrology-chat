@@ -48,7 +48,7 @@ const TOPICS = [
     name: 'parents and home',
     houses: [4, 9],
     karakas: ['Moon', 'Sun'],
-    words: /\b(?:mother|father|parents?|mom|dad|home|house|family|maa|papa|pita|ghar|parivar)\b|माँ|माता|पिता|घर|परिवार/i,
+    words: /\b(?:mother|father|parents?|mom|dad|home|(?:my|our|own|new|a)\s+house|family|maa|papa|pita|ghar|parivar)\b|माँ|माता|पिता|घर|परिवार/i,
   },
   {
     name: 'travel and foreign lands',
