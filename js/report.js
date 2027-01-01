@@ -21,9 +21,7 @@ const NODES = ['Rahu', 'Ketu'];
 export function dayReport({ day, moment }, place, timeZone) {
   const { time: t, range } = clock(timeZone, day.sunrise);
   const spans = (list, describe) => list.map((p, i) => `${describe(p)}${p.until ? ` until ${t(p.until)}` : i ? '' : ' all day'}`).join(', then ');
-  const windows = goodTimes(day);
-  if (day.abhijit) windows.push({ start: +day.abhijit.start, end: +day.abhijit.end, names: ['Abhijit'] });
-  const good = windows.sort((a, b) => a.start - b.start).map((w) => `${range(new Date(w.start), new Date(w.end))} (${w.names.join(', ')})`);
+  const good = goodTimes(day).map((w) => `${range(new Date(w.start), new Date(w.end))} (${w.names.join(', ')})`);
   const avoid = day.avoid.map((w) => `${w.name} ${range(w.start, w.end)}`);
   const { mahadasha: md, antardasha: ad, pratyantardasha: pd } = moment.dasha;
   const over = PLANETS.filter((p) => p !== 'Moon' && moment.planets[p].conjunctions.length)

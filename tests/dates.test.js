@@ -3,6 +3,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { findDate } from '../js/dates.js';
+import { goodTimes } from '../js/context.js';
+import { session } from '../js/session.js';
 import { turn } from '../js/turn.js';
 
 const ZONE = 'Asia/Kolkata';
@@ -79,6 +81,16 @@ const la = { label: 'Los Angeles, United States', latitude: 34.05, longitude: -1
 
 test('a day asked about is that date in the current city', () => {
   assert.match(ask('How is 4 Jan for me?', { ...details, here: la }).report, /^#### Monday, 4 Jan 2027 · Los Angeles/);
+});
+
+test('no good time falls inside a time to avoid', () => {
+  for (let day = 0; day < 14; day++) {
+    const when = new Date(NOW.getTime() + day * 86400000);
+    const today = session(details, when, ZONE).day;
+    for (const w of goodTimes(today)) {
+      for (const bad of today.avoid) assert.ok(w.end <= +bad.start || w.start >= +bad.end, `${when.toISOString()} ${w.names}`);
+    }
+  }
 });
 
 test('today and tomorrow are different days when the device is far from the city', () => {

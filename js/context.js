@@ -105,15 +105,27 @@ export function clock(timeZone, base) {
   return { time, range };
 }
 
-// Good choghadiya periods with Rahu Kaal, Yamaganda and Gulika cut out, joined where they touch.
-export function goodTimes(day) {
-  let windows = day.choghadiya.filter((c) => c.quality === 'good').map((c) => ({ start: +c.start, end: +c.end, names: [c.name] }));
+// Windows with Rahu Kaal, Yamaganda and Gulika cut out.
+function withoutAvoid(windows, day) {
+  let out = windows;
   for (const bad of day.avoid) {
-    windows = windows.flatMap((w) => {
+    out = out.flatMap((w) => {
       if (+bad.end <= w.start || +bad.start >= w.end) return [w];
       return [{ ...w, end: +bad.start }, { ...w, start: +bad.end }].filter((x) => x.end - x.start >= 10 * 60000);
     });
   }
+  return out;
+}
+
+// Good choghadiya periods and Abhijit, with the windows to avoid cut out, in order. abhijit: its label.
+export function goodTimes(day, abhijit = 'Abhijit') {
+  const choghadiya = withoutAvoid(day.choghadiya.filter((c) => c.quality === 'good').map((c) => ({ start: +c.start, end: +c.end, names: [c.name] })), day);
+  const noon = day.abhijit ? withoutAvoid([{ start: +day.abhijit.start, end: +day.abhijit.end, names: [abhijit] }], day) : [];
+  return [...joined(choghadiya), ...noon].sort((a, b) => a.start - b.start);
+}
+
+// Windows joined where they touch.
+function joined(windows) {
   return windows.reduce((out, w) => {
     const last = out.at(-1);
     if (last && Math.abs(last.end - w.start) < 60000) {
@@ -131,9 +143,7 @@ export function dayLines(day, place, timeZone, title = 'TODAY') {
   const { time: t, range } = clock(timeZone, day.sunrise);
   const spans = (list, describe) => list.map((p, i) => `${describe(p)}${p.until ? ` until ${t(p.until)}` : i ? '' : ' all day'}`).join(', then ');
   const bad = day.choghadiya.filter((c) => c.quality === 'avoid').map((c) => `${range(c.start, c.end)} ${c.name}`);
-  const windows = goodTimes(day);
-  if (day.abhijit) windows.push({ start: +day.abhijit.start, end: +day.abhijit.end, names: ['Abhijit muhurta'] });
-  const good = windows.sort((a, b) => a.start - b.start).map((w) => `${range(new Date(w.start), new Date(w.end))} (${w.names.join(', ')})`);
+  const good = goodTimes(day, 'Abhijit muhurta').map((w) => `${range(new Date(w.start), new Date(w.end))} (${w.names.join(', ')})`);
   return [
     `${title} (${day.weekday} ${calendar(day.zone ?? timeZone).day(day.sunrise)} at ${place}, times in ${timeZone}; the day runs from sunrise to the next sunrise)`,
     `Sunrise ${t(day.sunrise)}, sunset ${t(day.sunset)}, next sunrise ${t(day.next)}`,
