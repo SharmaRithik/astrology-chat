@@ -408,7 +408,7 @@ function birthDay(chart) {
   return notes;
 }
 
-// birth: { date: Date (UTC instant), latitude, longitude, timeUnknown }
+// birth: { date: Date (UTC instant), latitude, longitude, timezone, timeUnknown }
 // With timeUnknown the date is local noon, and houses are counted from the Moon (Chandra Lagna).
 export function buildChart(birth) {
   const raw = positions(birth.date, birth.latitude, birth.longitude);
@@ -467,7 +467,7 @@ export function buildChart(birth) {
     dasha: vimshottari(planets.Moon.longitude, birth.date),
     functional: birth.timeUnknown ? null : functionalRoles(asc.sign, rules),
   };
-  chart.weekday = weekday(birth.date, birth.latitude, birth.longitude);
+  chart.weekday = weekday(birth.date, birth.latitude, birth.longitude, birth.timezone);
   chart.uncertain = uncertain(chart);
   chart.cancelled = cancellations(chart);
   chart.yogas = yogas(chart);

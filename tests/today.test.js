@@ -50,3 +50,10 @@ test('the first choghadiya follows the weekday', () => {
 test('there is no Abhijit muhurta on a Wednesday', () => {
   for (const [, day] of days) assert.equal(day.abhijit === null, day.weekday === 'Wednesday');
 });
+
+test('the weekday follows the time zone, not the longitude', () => {
+  const apia = { latitude: -13.83, longitude: -171.76, timezone: 'Pacific/Apia' };
+  const kiritimati = { latitude: 1.87, longitude: -157.4, timezone: 'Pacific/Kiritimati' };
+  assert.equal(today(chart, new Date('2026-12-31T23:00:00Z'), apia).weekday, 'Friday');
+  assert.equal(today(chart, new Date('2026-12-31T22:00:00Z'), kiritimati).weekday, 'Friday');
+});

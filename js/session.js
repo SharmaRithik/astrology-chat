@@ -28,6 +28,7 @@ export function session(details, now = new Date(), timeZone = Intl.DateTimeForma
     date: localToUtc(date, timeUnknown ? '12:00' : time, place.timezone),
     latitude: place.latitude,
     longitude: place.longitude,
+    timezone: place.timezone,
     timeUnknown,
   });
   const moment = transits(chart, now);

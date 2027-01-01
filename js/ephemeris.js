@@ -98,10 +98,19 @@ export function sunrises(date, latitude, longitude) {
   return { sunrise: sunrise.date, sunset: sunset?.date ?? null, next: rise.date };
 }
 
+// The weekday (0 is Sunday) of a moment at a place: by its time zone, else by local mean time.
+export function dayIndex(date, longitude, timeZone) {
+  if (timeZone) {
+    const name = new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'long' }).format(date);
+    return WEEKDAYS.indexOf(name);
+  }
+  return new Date(date.getTime() + (longitude / 15) * 3600000).getUTCDay();
+}
+
 // The Vedic weekday (vara) runs from one sunrise to the next.
-export function weekday(date, latitude, longitude) {
+export function weekday(date, latitude, longitude, timeZone) {
   const start = sunrises(date, latitude, longitude)?.sunrise ?? date;
-  return WEEKDAYS[new Date(start.getTime() + (longitude / 15) * 3600000).getUTCDay()];
+  return WEEKDAYS[dayIndex(start, longitude, timeZone)];
 }
 
 // date: a JS Date in UTC. Returns longitudes in degrees and daily speeds.

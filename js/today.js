@@ -2,7 +2,7 @@
 // The Vedic day runs from sunrise to the next sunrise.
 
 import { houseFrom } from './chart.js';
-import { WEEKDAYS, longitude, sunrises } from './ephemeris.js';
+import { WEEKDAYS, dayIndex, longitude, sunrises } from './ephemeris.js';
 import { NAKSHATRA_SPAN } from './rules.js';
 
 const HOUR = 3600000;
@@ -70,7 +70,7 @@ export function today(chart, date, place) {
   const sun = sunrises(date, place.latitude, place.longitude);
   if (!sun?.sunset) return null;
   const { sunrise, sunset, next } = sun;
-  const day = new Date(sunrise.getTime() + (place.longitude / 15) * HOUR).getUTCDay();
+  const day = dayIndex(sunrise, place.longitude, place.timezone);
 
   const moon = (t) => longitude('Moon', t);
   const span = (value, step, label) => {
