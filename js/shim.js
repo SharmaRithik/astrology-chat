@@ -18,6 +18,15 @@
     }
   };
   const write = (key, value) => localStorage.setItem(key, JSON.stringify(value));
+  const readPending = () => {
+    try {
+      return JSON.parse(sessionStorage.getItem(PENDING));
+    } catch {
+      return null;
+    }
+  };
+  // Details from before they were kept per tab.
+  localStorage.removeItem(PENDING);
 
   // Earlier visitors had the sidebar pinned open; start them with it hidden, once.
   if (localStorage.getItem('astrology-chat:layout') !== '1') {
@@ -105,12 +114,12 @@
     const id = new Headers(headers).get('X-Conversation-Id')?.split('::')[0];
     const chats = read(CHATS, {});
     if (id && chats[id]) return chats[id];
-    const pending = read(PENDING, null);
+    const pending = readPending();
     if (!pending?.date) return null;
     if (id) {
       chats[id] = pending;
       write(CHATS, chats);
-      localStorage.removeItem(PENDING);
+      sessionStorage.removeItem(PENDING);
     }
     return pending;
   }
@@ -180,7 +189,7 @@
   window.astrology = {
     llm,
     start(details) {
-      write(PENDING, details);
+      sessionStorage.setItem(PENDING, JSON.stringify(details));
       tidy();
     },
   };

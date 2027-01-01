@@ -182,7 +182,7 @@ function showForm() {
   setReady(false);
   fill();
   showSize();
-  forget.hidden = !STORED.some((key) => localStorage.getItem(key));
+  forget.hidden = !STORED.some((key) => localStorage.getItem(key) || sessionStorage.getItem(key));
   forget.textContent = 'Forget my details and chats';
   delete forget.dataset.armed;
   error.textContent = '';
@@ -256,7 +256,10 @@ forget.addEventListener('click', () => {
     forget.textContent = 'Click again to delete all chats and birth details';
     return;
   }
-  STORED.forEach((key) => localStorage.removeItem(key));
+  STORED.forEach((key) => {
+    localStorage.removeItem(key);
+    sessionStorage.removeItem(key);
+  });
   const request = indexedDB.deleteDatabase('LlamaUi');
   request.onsuccess = request.onerror = request.onblocked = () => location.assign(location.pathname);
 });
