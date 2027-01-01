@@ -39,7 +39,7 @@ new MutationObserver(paint).observe(document.documentElement, { attributes: true
 
 const note = document.createElement('p');
 note.className = 'astro-disclaimer';
-note.textContent = 'AI can make mistakes. Treat it as guidance, not fact.';
+note.textContent = 'AI can make mistakes. Use this reading for reflection and guidance.';
 
 function mount() {
   const form = document.querySelector('.conversation-chat-form');
