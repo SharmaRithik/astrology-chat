@@ -50,7 +50,7 @@ test('text that only looks like a date', () => {
 test('a day question opens with a report for that day', () => {
   assert.match(ask('How will tomorrow be?').report, /^#### Wednesday, 30 Dec 2026 · New Delhi, India\n/);
   assert.match(ask('How is today?').report, /^#### Tuesday, 29 Dec 2026/);
-  assert.match(ask('How will tomorrow be?').system, /DAY QUESTION/);
+  assert.match(ask('How will tomorrow be?').system, /asked how Wednesday, 30 Dec 2026 will go/);
 });
 
 test('other questions get no report', () => {
@@ -93,11 +93,11 @@ test('no good time falls inside a time to avoid', () => {
   }
 });
 
-test('a report without a birth time has no Lagna column', () => {
-  const report = ask('How is tomorrow?', { ...details, time: '', timeUnknown: true }).report;
-  assert.match(report, /\| Planet \| Sign \| From Moon \|/);
-  assert.doesNotMatch(report, /From Lagna/);
-  assert.match(ask('How is tomorrow?').report, /From Lagna/);
+test('the full panchang without a birth time has no Lagna column', () => {
+  const full = ask('Show details for tomorrow', { ...details, time: '', timeUnknown: true }).answer;
+  assert.match(full, /\| Planet \| Sign \| From Moon \|/);
+  assert.doesNotMatch(full, /From Lagna/);
+  assert.match(ask('Show details for tomorrow').answer, /From Lagna/);
 });
 
 test('today and tomorrow are different days when the device is far from the city', () => {
@@ -137,4 +137,82 @@ test('a date that does not exist is reported, not moved to another year', () => 
   assert.match(ask('31 feb kaisa rahega?').answer, /calendar mein nahi hai/);
   assert.equal(ask('I scored 12/15, is that good?').answer, undefined);
   assert.equal(dateOf('How is 29 Feb 2028?'), '2028-02-29');
+});
+
+test('a day question gets a short plain summary and a small prompt', () => {
+  const reply = ask('How will tomorrow be?');
+  assert.match(reply.report, /^#### Wednesday, 30 Dec 2026 · New Delhi, India\n\n\*\*A (good|mixed|quiet) day for you/);
+  assert.match(reply.report, /- \*\*Best times:\*\* \d\d:\d\d-\d\d:\d\d/);
+  assert.match(reply.report, /- \*\*Avoid starting anything new:\*\* \d\d:\d\d-\d\d:\d\d/);
+  assert.doesNotMatch(reply.report, /Dasha|Tithi|Nakshatra|Planet|Rahu Kaal|next day/);
+  assert.doesNotMatch(reply.system, /\d\d:\d\d|BIRTH CHART|PLANETS/);
+  assert.match(reply.system, /Do not give any clock times/);
+});
+
+test('show details after a day question gives its full panchang without the model', () => {
+  const first = ask('How will tomorrow be?');
+  const chat = [
+    { role: 'user', content: 'How will tomorrow be?' },
+    { role: 'assistant', content: `${first.report}A calm day.` },
+    { role: 'user', content: 'show details' },
+  ];
+  const reply = turn(details, chat, NOW, ZONE);
+  assert.match(reply.answer, /^#### Wednesday, 30 Dec 2026 · New Delhi, India\n\nSunrise .*\n[\s\S]*\| Ketu \|/);
+});
+
+test('a summary from earlier in the chat is not sent back to the model', () => {
+  const first = ask('How will tomorrow be?');
+  const chat = [
+    { role: 'user', content: 'How will tomorrow be?' },
+    { role: 'assistant', content: `${first.report}A calm day.` },
+    { role: 'user', content: 'Why do you say that?' },
+  ];
+  const { history } = turn(details, chat, NOW, ZONE);
+  assert.equal(history[1].content, 'A calm day.');
+});
+
+const laHere = { ...details, place: la, here: la };
+const laAsk = (chat, when) => turn(laHere, chat, when, 'America/Los_Angeles');
+
+test('panchang on its own is today\'s full report', () => {
+  assert.match(ask('Panchang').answer, /^#### Tuesday, 29 Dec 2026 · New Delhi, India\n\nSunrise/);
+  assert.match(ask('show details').answer, /^#### Tuesday, 29 Dec 2026/);
+});
+
+test('a short question on another topic right after a summary is not a day report', () => {
+  const when = new Date('2027-01-01T20:00:00Z');
+  const first = laAsk([{ role: 'user', content: 'How will tomorrow be?' }], when);
+  const reply = laAsk([
+    { role: 'user', content: 'How will tomorrow be?' },
+    { role: 'assistant', content: `${first.report}Fine.` },
+    { role: 'user', content: 'My career in detail' },
+  ], when);
+  assert.equal(reply.answer, undefined);
+  assert.match(reply.system, /FOCUS for this question \(career and work\)/);
+});
+
+test('show details keeps the date the summary was for', () => {
+  const first = laAsk([{ role: 'user', content: 'How will tomorrow be?' }], new Date('2027-01-01T20:00:00Z'));
+  const next = laAsk([
+    { role: 'user', content: 'How will tomorrow be?' },
+    { role: 'assistant', content: `${first.report}Fine.` },
+    { role: 'user', content: 'Show details' },
+  ], new Date('2027-01-02T20:00:00Z'));
+  assert.match(first.report, /^#### Saturday, 2 Jan 2027/);
+  assert.match(next.answer, /^#### Saturday, 2 Jan 2027/);
+});
+
+test('asking for detail on another topic is not a day report', () => {
+  const when = new Date('2027-01-01T20:00:00Z');
+  const first = laAsk([{ role: 'user', content: 'How will tomorrow be?' }], when);
+  const reply = laAsk([
+    { role: 'user', content: 'How will tomorrow be?' },
+    { role: 'assistant', content: `${first.report}Fine.` },
+    { role: 'user', content: 'Tell me about my career.' },
+    { role: 'assistant', content: 'A career answer.' },
+    { role: 'user', content: 'Tell me about my career in detail.' },
+  ], when);
+  assert.equal(reply.answer, undefined);
+  assert.equal(reply.report, '');
+  assert.match(reply.system, /FOCUS for this question \(career and work\)/);
 });

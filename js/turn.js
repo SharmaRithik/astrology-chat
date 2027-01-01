@@ -2,7 +2,7 @@
 
 import { findDate } from './dates.js';
 import { focus } from './focus.js';
-import { dayReport } from './report.js';
+import { DETAILS_HINT, dayReport, dayVerdict, daySummary, midday } from './report.js';
 import { session } from './session.js';
 
 // Questions that ask how a day goes or when to do something, in English, Hindi or Hinglish.
@@ -59,8 +59,38 @@ function inLanguageOf(question, replies) {
   return HINGLISH.test(question) ? replies.hinglish : replies.english;
 }
 
-// A report always ends with the Ketu row of its planet table.
-const REPORT = /^#### [^\n]*\n[\s\S]*?\n\| Ketu \|[^\n]*\n*/;
+// A full report ends with the Ketu row of its planet table, a summary with its hint to ask for the details.
+const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const REPORT = new RegExp(`^#### [^\\n]*\\n[\\s\\S]*?\\n(?:\\| Ketu \\|[^\\n]*|${escape(DETAILS_HINT)})\\n*`);
+
+// Asking for the full panchang of a day. "Details" alone counts only in a short request or beside a date, so "tell me
+// about my career in detail" is not one.
+const PANCHANG = /\b(?:panchang|panchangam)\b|पंचांग/i;
+const DETAILS = /\b(?:details?|detailed|full report|table)\b|विवरण/i;
+const ONLY_DETAILS = /^\s*(?:please\s+)?(?:show|give|see|send)?\s*(?:me\s+)?(?:the\s+)?(?:full\s+|more\s+|all\s+)?(?:details?|detailed|full report|table|vivaran|विवरण)(?:\s+(?:please|batao|dikhao|do|बताओ|दिखाओ))?\s*[.!?]*\s*$/i;
+
+// The date in the heading of a summary or report ("#### Friday, 1 Jan 2027 · ...").
+const HEADING_DATE = /^#### \w+, (\d{1,2} \w{3} \d{4}) · /;
+
+// The prompt for a day question. The summary above the reply already gives the times, so the model gets only the
+// day's tone in plain words: nothing to copy, convert or mix up with the birth chart.
+const TONE = {
+  good: 'a good day for them, a good time to get things moving',
+  mixed: 'a mixed day for them, fine for most things, with some better hours',
+  quiet: 'a quiet day for them, better for routine work than big decisions',
+};
+function dayPrompt(day, today, name) {
+  const { moon, star } = midday(today);
+  return [
+    'You are a kind Vedic astrologer. Describe tendencies, not fixed fate.',
+    `The person${name ? `, ${name},` : ''} asked how ${day} will go. They already see a short summary above your reply with the `
+      + 'best times and the times to avoid.',
+    `FACTS: It is ${TONE[dayVerdict(today)]}. The Moon is ${moon.good ? 'well placed' : 'not well placed'} for them, and the `
+      + `day's star is ${star.tara.good ? 'favourable' : 'not favourable'} for them.`,
+    'Write 1 or 2 short sentences in everyday words on what the day suits and how to make the most of it. Do not give any '
+      + 'clock times, and do not use astrology terms. Reply in the language of the question.',
+  ].join('\n');
+}
 
 const text = (content) => (typeof content === 'string'
   ? content
@@ -69,9 +99,8 @@ const text = (content) => (typeof content === 'string'
 // messages: the chat so far, as the UI sends it. Returns { system, history, report, answer }, where report is ''
 // or markdown, and answer, when set, is the whole reply and the model is not run.
 export function turn(details, messages, now = new Date(), timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone) {
-  const chat = messages
-    .filter((m) => m.role === 'user' || m.role === 'assistant')
-    .map((m) => ({ role: m.role, content: m.role === 'assistant' ? text(m.content).replace(REPORT, '') : text(m.content) }));
+  const raw = messages.filter((m) => m.role === 'user' || m.role === 'assistant').map((m) => ({ role: m.role, content: text(m.content) }));
+  const chat = raw.map((m) => (m.role === 'assistant' ? { ...m, content: m.content.replace(REPORT, '') } : m));
   const last = chat.at(-1);
   if (last?.role === 'user' && (ABOUT_DEATH.test(last.content) || ABOUT_MEDICINE.test(last.content))) {
     return { system: '', history: [], report: '', answer: inLanguageOf(last.content, DECLINE) };
@@ -79,7 +108,15 @@ export function turn(details, messages, now = new Date(), timeZone = Intl.DateTi
   if (last?.role === 'user' && last.content.length > LONGEST) {
     return { system: '', history: [], report: '', answer: inLanguageOf(last.content, TOO_LONG) };
   }
-  const found = last?.role === 'user' && !ABOUT_BIRTH.test(last.content) ? findDate(last.content, now, timeZone) : null;
+  const dateIn = (content) => (ABOUT_BIRTH.test(content) ? null : findDate(content, now, timeZone));
+  let found = last?.role === 'user' ? dateIn(last.content) : null;
+  const wantsDetails = last?.role === 'user'
+    && (PANCHANG.test(last.content) || ONLY_DETAILS.test(last.content) || Boolean(found && DETAILS.test(last.content)));
+  // "Show details" with no date of its own is about the day of the summary just before it, as that summary dated it.
+  const summary = raw.at(-2)?.role === 'assistant' && raw.at(-2).content.includes(DETAILS_HINT) ? raw.at(-2).content : '';
+  if (!found && wantsDetails && HEADING_DATE.test(summary)) found = findDate(summary.match(HEADING_DATE)[1], now, timeZone);
+  // "Panchang" on its own is today's.
+  if (!found && wantsDetails) found = findDate('today', now, timeZone);
   if (found?.invalid) {
     return { system: '', history: [], report: '', answer: inLanguageOf(last.content, NO_SUCH_DATE)(found.invalid) };
   }
@@ -88,15 +125,14 @@ export function turn(details, messages, now = new Date(), timeZone = Intl.DateTi
   const view = found && (found.today ? { day: s.day, moment: s.now } : s.asked);
 
   // There is no day to report where the Sun does not rise or set.
+  if (view?.day && wantsDetails) {
+    return { system: '', history: [], report: '', answer: dayReport(view, s.here.label, timeZone, s.chart.timeUnknown) };
+  }
   if (view?.day && ABOUT_A_DAY.test(last.content)) {
     // The question names its day, so it stands alone.
-    const report = dayReport(view, s.here.label, timeZone, s.chart.timeUnknown);
+    const report = daySummary(view, s.here.label, timeZone);
     const day = report.split('\n')[0].slice(5).split(' · ')[0];
-    const note = `DAY QUESTION: the person asked about ${day} and already sees a table for it above your reply, with its good `
-      + `times, times to avoid and planets. In 4 to 6 sentences, explain from the ${found.today ? 'TODAY' : 'DAY ASKED ABOUT'} `
-      + 'section how the day looks for them: the Moon and nakshatra for them, the dasha, and which part of the day suits '
-      + 'action. Do not repeat the table. Reply in the language of the question.';
-    return { system: `${s.system}\n\n${note}`, history: [last], report };
+    return { system: dayPrompt(day, view.day, details.name), history: [last], report };
   }
 
   const earlier = chat.slice(0, -1).filter((m) => m.role === 'user').slice(-EARLIER).map((m) => `"${m.content.slice(0, 200)}"`);

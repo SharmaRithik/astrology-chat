@@ -1,6 +1,8 @@
-// A day's report built in code and shown before the model's explanation, so its times and placements are exact.
+// A day's report built in code and shown before the model's reply, so its times and placements are exact: a short
+// summary for anyone, and the full panchang for those who ask for the details.
 
 import { calendar, clock, goodTimes, ordinal } from './context.js';
+import { localToUtc } from './geo.js';
 import { NAKSHATRAS, PLANETS, SIGNS } from './rules.js';
 
 // Good transit houses counted from the natal Moon (gochara). A planet reads Good in one of these on a sign with
@@ -16,6 +18,66 @@ export function tone(name, t) {
 }
 
 const NODES = ['Rahu', 'Ketu'];
+
+// The Moon's sign and nakshatra at midday, which stand for the day.
+export function midday(day) {
+  const noon = new Date((+day.sunrise + +day.sunset) / 2);
+  const at = (list) => list.findLast((p) => p.from <= noon) ?? list[0];
+  return { moon: at(day.signs), star: at(day.nakshatras) };
+}
+
+// How the day looks for the person: the Moon and its nakshatra both good for them, one or neither.
+export function dayVerdict(day) {
+  const { moon, star } = midday(day);
+  return ['quiet', 'mixed', 'good'][[moon.good, star.tara.good].filter(Boolean).length];
+}
+
+const VERDICTS = {
+  good: 'A good day for you, a good time to get things moving.',
+  mixed: 'A mixed day for you: fine for most things, with some better hours.',
+  quiet: 'A quiet day for you, better for routine work than big decisions.',
+};
+
+// Good times after this local hour are left out of the summary, since most people are asleep.
+const LATEST = '22:00';
+
+// The last line of a summary, which also marks where it ends.
+export const DETAILS_HINT = '_Say "show details" for the full panchang._';
+
+// The day's calendar date in the time zone.
+const dateOf = (day, timeZone) => new Intl.DateTimeFormat('en-CA', { timeZone }).format(day.sunrise);
+
+// The good times up to 22:00, with overlapping windows, such as Abhijit inside a good choghadiya, read as one.
+function bestWindows(day, timeZone) {
+  const latest = +localToUtc(dateOf(day, timeZone), LATEST, timeZone);
+  return goodTimes(day).filter((w) => w.start < latest).reduce((out, w) => {
+    const last = out.at(-1);
+    if (last && w.start <= last.end + 60000) last.end = Math.max(last.end, w.end);
+    else out.push({ start: w.start, end: w.end });
+    return out;
+  }, []);
+}
+
+// view: { day } for one date, from session(); place: the current city's name.
+export function daySummary({ day }, place, timeZone) {
+  const { range } = clock(timeZone, day.sunrise);
+  const span = (w) => range(new Date(w.start), new Date(w.end));
+  const best = bestWindows(day, timeZone).map(span);
+  const avoid = [...day.avoid].sort((a, b) => a.start - b.start).map((w) => range(w.start, w.end));
+  return [
+    `#### ${day.weekday}, ${calendar(day.zone ?? timeZone).day(day.sunrise)} · ${place}`,
+    '',
+    `**${VERDICTS[dayVerdict(day)]}**`,
+    '',
+    `- **Best times:** ${best.join(', ') || 'none today'}`,
+    `- **Avoid starting anything new:** ${avoid.join(', ')}`,
+    ...(day.zone && day.zone !== timeZone ? ['', `_Times are in your device's time zone, ${timeZone}, not ${day.zone}._`] : []),
+    '',
+    DETAILS_HINT,
+    '',
+    '',
+  ].join('\n');
+}
 
 // view: { day, moment } for one date, from session(); place: the current city's name.
 // timeUnknown: the birth time is unknown, so there is no Lagna to count from.
