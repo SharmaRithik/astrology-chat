@@ -1,11 +1,10 @@
 // The chart as plain text for the model, and the system prompt around it.
-// The site, the fine-tuning data and the bench all use this exact format.
 
 import { HOUSE_TOPICS, NAKSHATRAS, PLANETS, SIGNS } from './rules.js';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-// Dates are shown in the reader's time zone; the bench and training data use UTC.
+// Dates are shown in the reader's time zone.
 export function calendar(timeZone) {
   const format = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: 'numeric', day: 'numeric' });
   const parts = (date) => Object.fromEntries(format.formatToParts(date).map((p) => [p.type, Number(p.value)]));
