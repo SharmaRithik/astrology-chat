@@ -38,6 +38,7 @@ export function dayReport({ day, moment }, place, timeZone, timeUnknown = false)
     `#### ${day.weekday}, ${calendar(day.zone ?? timeZone).day(day.sunrise)} · ${place}`,
     '',
     [`Sunrise ${t(day.sunrise)}`, `Sunset ${t(day.sunset)}`, md && `Dasha ${md.lord} / ${ad.lord} / ${pd.lord}`].filter(Boolean).join(' · '),
+    ...(day.zone && day.zone !== timeZone ? ['', `_Times are in your device's time zone, ${timeZone}, not ${day.zone}._`] : []),
     '',
     `- **Good times:** ${good.join(' · ') || 'none'}`,
     `- **Avoid:** ${avoid.join(' · ')}`,

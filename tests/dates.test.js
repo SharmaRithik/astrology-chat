@@ -116,6 +116,13 @@ test('a recent date with no year is in the past, even across New Year', () => {
   assert.equal(findDate('29 Feb', jan4, ZONE).date, '2028-02-29');
 });
 
+test('a report says which time zone its times are in when it is not the city\'s', () => {
+  const when = new Date('2027-01-05T00:00:00Z');
+  const report = (zone) => turn(details, [{ role: 'user', content: 'How is today?' }], when, zone).report;
+  assert.match(report('America/Los_Angeles'), /Times are in your device's time zone, America\/Los_Angeles, not Asia\/Kolkata/);
+  assert.doesNotMatch(report(ZONE), /Times are in/);
+});
+
 test('a date that does not exist is reported, not moved to another year', () => {
   assert.deepEqual(dateOf('How is 29 Feb 2027?'), null);
   assert.deepEqual(findDate('How is 29 Feb 2027?', NOW, ZONE), { invalid: '29 Feb 2027' });
