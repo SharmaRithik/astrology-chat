@@ -82,3 +82,13 @@ test('a recent date with no year is in the past, even across New Year', () => {
   assert.equal(findDate('How is 1 Nov?', jan4, ZONE).date, '2027-11-01');
   assert.equal(findDate('29 Feb', jan4, ZONE).date, '2028-02-29');
 });
+
+test('a date that does not exist is reported, not moved to another year', () => {
+  assert.deepEqual(dateOf('How is 29 Feb 2027?'), null);
+  assert.deepEqual(findDate('How is 29 Feb 2027?', NOW, ZONE), { invalid: '29 Feb 2027' });
+  assert.match(ask('How is 29 Feb 2027?').answer, /^There is no 29 Feb 2027 in the calendar/);
+  assert.match(ask('How is 2027-02-30?').answer, /^There is no 2027-02-30/);
+  assert.match(ask('31 feb kaisa rahega?').answer, /calendar mein nahi hai/);
+  assert.equal(ask('I scored 12/15, is that good?').answer, undefined);
+  assert.equal(dateOf('How is 29 Feb 2028?'), '2028-02-29');
+});

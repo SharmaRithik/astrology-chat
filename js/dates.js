@@ -62,36 +62,38 @@ function fullYear(y, today) {
 // Slashed dates are day first, except on American time zones where they are month first.
 function explicit(text, today, monthFirst) {
   let m = text.match(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/);
-  if (m && valid(+m[1], +m[2], +m[3])) return iso(+m[1], +m[2], +m[3]);
+  if (m) return valid(+m[1], +m[2], +m[3]) ? iso(+m[1], +m[2], +m[3]) : { invalid: m[0] };
+  // A named month makes it a date, so one that does not exist, such as 29 Feb 2027, is reported, not moved.
+  const named = (written, year, month, day) => {
+    const date = year ? (valid(year, month, day) ? iso(year, month, day) : null) : nearest(today, month, day);
+    return date ?? { invalid: written.trim() };
+  };
   m = text.match(new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?${MONTH}\\b(?:,?\\s+(\\d{4}))?`, 'i'));
-  if (m) {
-    const month = MONTHS.indexOf(m[2].slice(0, 3).toLowerCase()) + 1;
-    return m[3] && valid(+m[3], month, +m[1]) ? iso(+m[3], month, +m[1]) : nearest(today, month, +m[1]);
-  }
+  if (m) return named(m[0], m[3] && +m[3], MONTHS.indexOf(m[2].slice(0, 3).toLowerCase()) + 1, +m[1]);
   m = text.match(new RegExp(`\\b${MONTH}\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b(?:,?\\s+(\\d{4}))?`, 'i'));
-  if (m) {
-    const month = MONTHS.indexOf(m[1].slice(0, 3).toLowerCase()) + 1;
-    return m[3] && valid(+m[3], month, +m[2]) ? iso(+m[3], month, +m[2]) : nearest(today, month, +m[2]);
-  }
+  if (m) return named(m[0], m[3] && +m[3], MONTHS.indexOf(m[1].slice(0, 3).toLowerCase()) + 1, +m[2]);
   m = text.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b|\b(\d{1,2})[.-](\d{1,2})[.-](\d{2,4})\b/);
   if (m) {
     const [a, b, y] = m[1] ? [m[1], m[2], m[3]] : [m[4], m[5], m[6]];
     if (!y && NOT_A_DATE.test(`${a}/${b}`)) return null;
     const [day, month] = monthFirst ? [+b, +a] : [+a, +b];
     const year = y ? fullYear(y, today) : null;
-    if (year) return valid(year, month, day) ? iso(year, month, day) : null;
+    // With a year it is surely a date; without one, 12/15 may be a score, so it is left alone.
+    if (year) return valid(year, month, day) ? iso(year, month, day) : { invalid: m[0] };
     return nearest(today, month, day);
   }
   return null;
 }
 
-// Returns { date: 'YYYY-MM-DD', today: boolean } for the day the text asks about, or null.
+// Returns { date: 'YYYY-MM-DD', today: boolean } for the day the text asks about, { invalid: 'as written' } for a
+// date that does not exist, or null.
 export function findDate(text, now = new Date(), timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone) {
   const today = calendarDate(now, timeZone);
   const todayIso = iso(...today);
   const found = (date) => (date ? { date, today: date === todayIso } : null);
 
   const date = explicit(text, today, timeZone.startsWith('America/'));
+  if (date?.invalid) return date;
   if (date) return found(date);
 
   const ahead = text.match(/\bin\s+(\d{1,3})\s+days?\b|\b(\d{1,3})\s+din\s+(?:baad|bad)\b/i);

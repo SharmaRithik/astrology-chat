@@ -47,6 +47,12 @@ const TOO_LONG = {
   hindi: `यह संदेश इस डिवाइस पर AI के लिए बहुत लंबा है। कृपया कुछ वाक्यों में पूछिए, ${LONGEST} अक्षरों से कम।`,
 };
 
+const NO_SUCH_DATE = {
+  english: (d) => `There is no ${d} in the calendar. Please check the date and ask again.`,
+  hinglish: (d) => `${d} calendar mein nahi hai. Kripya tareekh dekhkar phir poochiye.`,
+  hindi: (d) => `${d} कैलेंडर में नहीं है। कृपया तारीख़ देखकर फिर से पूछिए।`,
+};
+
 function inLanguageOf(question, replies) {
   if (/[\u0900-\u097F]/.test(question)) return replies.hindi;
   return HINGLISH.test(question) ? replies.hinglish : replies.english;
@@ -73,6 +79,9 @@ export function turn(details, messages, now = new Date(), timeZone = Intl.DateTi
     return { system: '', history: [], report: '', answer: inLanguageOf(last.content, TOO_LONG) };
   }
   const found = last?.role === 'user' && !ABOUT_BIRTH.test(last.content) ? findDate(last.content, now, timeZone) : null;
+  if (found?.invalid) {
+    return { system: '', history: [], report: '', answer: inLanguageOf(last.content, NO_SUCH_DATE)(found.invalid) };
+  }
   const s = session(details, now, timeZone, found && !found.today ? found.date : null);
 
   const view = found && (found.today ? { day: s.day, moment: s.now } : s.asked);
