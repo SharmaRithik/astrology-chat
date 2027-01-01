@@ -82,16 +82,18 @@ function placeField(input) {
   input.addEventListener('input', () => {
     field.value = null;
     clearTimeout(timer);
+    searching?.abort();
     const query = input.value.trim();
     if (query.length < 2) {
       list.replaceChildren();
       return;
     }
     timer = setTimeout(async () => {
-      searching?.abort();
-      searching = new AbortController();
+      const search = new AbortController();
+      searching = search;
       try {
-        const results = await searchPlaces(query, searching.signal);
+        const results = await searchPlaces(query, search.signal);
+        if (search.signal.aborted) return;
         list.replaceChildren(...results.map((r) => {
           const li = document.createElement('li');
           li.textContent = r.label;
