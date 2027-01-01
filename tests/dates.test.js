@@ -74,3 +74,11 @@ test('a two-digit year is the one nearest today', () => {
   assert.equal(dateOf('How was 15/08/98?'), '1998-08-15');
   assert.equal(dateOf('How is 1/2/27 for me?'), '2027-02-01');
 });
+
+test('a recent date with no year is in the past, even across New Year', () => {
+  const jan4 = new Date('2027-01-04T06:00:00Z');
+  assert.equal(findDate('How was December 31?', jan4, ZONE).date, '2026-12-31');
+  assert.equal(findDate('How is 15 Jan?', jan4, ZONE).date, '2027-01-15');
+  assert.equal(findDate('How is 1 Nov?', jan4, ZONE).date, '2027-11-01');
+  assert.equal(findDate('29 Feb', jan4, ZONE).date, '2028-02-29');
+});

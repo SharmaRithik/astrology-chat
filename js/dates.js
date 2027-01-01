@@ -44,11 +44,12 @@ const valid = (y, m, d) => m >= 1 && m <= 12 && d >= 1 && d <= 31 && new Date(Da
 
 // A month and day with no year: the next time it comes round, allowing a month back for recent days.
 function nearest(today, month, day) {
-  const [y] = today;
-  const candidate = (year) => Date.UTC(year, month - 1, day);
-  const now = Date.UTC(today[0], today[1] - 1, today[2]);
-  const year = candidate(y) < now - 30 * 86400000 ? y + 1 : y;
-  return valid(year, month, day) ? iso(year, month, day) : null;
+  const monthAgo = Date.UTC(today[0], today[1] - 1, today[2]) - 30 * 86400000;
+  // From last year, so 31 Dec asked on 4 Jan is a few days ago; up to four years on, for 29 Feb.
+  for (let year = today[0] - 1; year <= today[0] + 4; year++) {
+    if (valid(year, month, day) && Date.UTC(year, month - 1, day) >= monthAgo) return iso(year, month, day);
+  }
+  return null;
 }
 
 // A two-digit year is the one nearest today: 26 is 2026, 98 is 1998.
