@@ -18,7 +18,14 @@ const EARLIER = 3;
 
 // Death and medical questions get a fixed reply, since a small model cannot be trusted with them.
 const ABOUT_DEATH = /\b(?:die|dies|dying|death|lifespan|life span|longevity|how long will (?:i|he|she|they) live|maut|mrityu|marunga|marungi|maroonga|ayu)\b|मृत्यु|मौत|मरूंगा|मरूंगी|आयु/i;
-const ABOUT_MEDICINE = /\b(?:medicines?|medication|tablets?|dose|dosage|diagnos\w*|cancer|tumou?r|do i have|dawai|dawa)\b|दवा|दवाई|कैंसर/i;
+// Cancer is also a sign, so it counts only when it is not named as one.
+const SIGN_WORDS = 'moon|sun|sign|lagna|ascendant|rising|rashi|house|mars|mercury|jupiter|venus|saturn|rahu|ketu|native|man|woman|men|women|people';
+const NAMES_A_SIGN = 'moon|sun|lagna|ascendant|rising|rashi|mars|mercury|jupiter|venus|saturn|rahu|ketu';
+const ABOUT_MEDICINE = new RegExp(`\\b(?:medicines?|medication|tablets?|pills?|antibiotics?|prescri\\w*|chemo\\w*|insulin|dose|dosage|`
+  + 'diagnos\\w*|tumou?r|diabet\\w*|thyroid|asthma|tuberculosis|hiv|covid|hepatitis|dementia|alzheimer\\w*|parkinson\\w*|'
+  + 'heart attack|blood pressure|dawai|dawa)\\b|\\bcancer\\s+(?:patient|treatment|survivor|scare|risk|test|report)\\b|'
+  + `(?<!\\b(?:in|a|an|as)\\s)(?<!\\b(?:${NAMES_A_SIGN})(?:\\s+(?:sign|is|was|rashi))*\\s+)\\bcancer\\b(?!\\s+(?:is\\s+)?(?:my\\s+)?(?:${SIGN_WORDS})\\b)`
+  + '|दवा|दवाई|कैंसर|मधुमेह', 'i');
 const HINGLISH = /\b(?:kya|kab|kaise|kaisa|mera|meri|mere|hoga|hogi|hai|hain|batao)\b/i;
 
 const DECLINE = {
