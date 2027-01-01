@@ -56,6 +56,16 @@ test('the sign and the illness are told apart, and named illnesses are declined'
   for (const q of ['Do I have diabetes?', 'I am a cancer patient, what does my chart say?']) assert.ok(ask(q).answer, q);
 });
 
+test('a message too long to answer is cut when a follow-up refers back to it', () => {
+  const chat = [
+    { role: 'user', content: 'x '.repeat(25000) },
+    { role: 'assistant', content: 'That message is too long.' },
+    { role: 'user', content: 'Why?' },
+  ];
+  const { history } = turn(details, chat, NOW, ZONE);
+  assert.ok(history.every((m) => m.content.length <= 1500));
+});
+
 test('Cancer named as a Moon or rising sign is not the illness', () => {
   for (const q of ['My Moon sign is Cancer. What does that mean?', 'Cancer is my moon sign, what does it say?', 'My rising sign is Cancer']) {
     assert.equal(ask(q).answer, undefined, q);

@@ -101,7 +101,8 @@ export function turn(details, messages, now = new Date(), timeZone = Intl.DateTi
 
   const earlier = chat.slice(0, -1).filter((m) => m.role === 'user').slice(-EARLIER).map((m) => `"${m.content.slice(0, 200)}"`);
   const previous = chat.length >= 3 && chat.at(-2).role === 'assistant' && REFERS_BACK.test(last.content);
-  const history = previous ? chat.slice(-3) : [last];
+  // An earlier message that was too long to answer is still too long for the context.
+  const history = previous ? chat.slice(-3).map((m) => (m.role === 'user' ? { ...m, content: m.content.slice(0, LONGEST) } : m)) : [last];
   const note = earlier.length && !previous
     ? `\n\nEARLIER QUESTIONS in this chat, oldest first: ${earlier.join(', ')}. The new message may follow up on the last `
       + 'of them; if so, give points a first answer would not.'
