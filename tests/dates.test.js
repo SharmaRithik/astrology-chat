@@ -171,6 +171,10 @@ test('a summary from earlier in the chat is not sent back to the model', () => {
   assert.equal(history[1].content, 'A calm day.');
 });
 
+test('other answers are asked to be short and plain', () => {
+  assert.match(ask('How is my career?').system, /STYLE: Answer in 2 to 4 short sentences/);
+});
+
 test('clock times in a question', () => {
   const cases = { '11 AM': '11:00', 'at 9.30 pm': '21:30', '14:00': '14:00', 'noon': '12:00', 'shaam 6 baje': '18:00', '11 baje subah': '11:00', 'raat 12 baje': '00:00' };
   for (const [text, time] of Object.entries(cases)) assert.equal(findTime(text), time, text);

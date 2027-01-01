@@ -78,6 +78,10 @@ const ABOUT_A_TIME = /\b(?:ok|okay|fine|right|start|begin|schedule|book|should|c
 // A day reply is a sentence or two; this leaves room to finish the second.
 const DAY_REPLY_TOKENS = 120;
 
+// Every answer but a day's is kept short and plain, unless the person asks for more.
+const STYLE = 'STYLE: Answer in 2 to 4 short sentences in everyday words. Use an astrology term only if you explain it in a '
+  + 'few words. If the person asks for more detail, give it.';
+
 // The prompt for a day question. The summary above the reply already gives the times, so the model gets only the
 // day's tone in plain words: nothing to copy, convert or mix up with the birth chart.
 const TONE = {
@@ -159,5 +163,5 @@ export function turn(details, messages, now = new Date(), timeZone = Intl.DateTi
   // A follow-up such as "Tell me more" keeps the topic of the question before it.
   const asked = chat.filter((m) => m.role === 'user').map((m) => m.content);
   const facts = focus(s.chart, s.now, asked.at(-1)) || focus(s.chart, s.now, asked.at(-2) ?? '');
-  return { system: s.system + note + (facts ? `\n\n${facts}` : ''), history, report: '' };
+  return { system: `${s.system}${note}${facts ? `\n\n${facts}` : ''}\n\n${STYLE}`, history, report: '' };
 }
