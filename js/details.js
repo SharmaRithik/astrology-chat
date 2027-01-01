@@ -230,8 +230,10 @@ form.addEventListener('submit', async (event) => {
   try {
     const model = await llm;
     const size = Math.round((await model.info).bytes / 1e6);
-    await model.load((f) => progressTo(f, f < 1 ? `Downloading the AI: ${Math.round(f * 100)}% of ${size} MB. This happens only once.` : 'Loading the AI…'));
+    const show = (...args) => { if (run === sessionId) progressTo(...args); };
+    await model.load((f) => show(f, f < 1 ? `Downloading the AI: ${Math.round(f * 100)}% of ${size} MB. This happens only once.` : 'Loading the AI…'));
     const onGpu = await model.gpu;
+    if (run !== sessionId) return;
     progressTo(null, onGpu ? 'Reading your chart…' : 'Reading your chart. Without a GPU this can take a minute…');
     await model.prepare(current.system);
     if (run !== sessionId) return;
@@ -239,7 +241,7 @@ form.addEventListener('submit', async (event) => {
     setReady(true);
     document.querySelector('.conversation-chat-form textarea')?.focus();
   } catch (e) {
-    progressTo(0, `Could not load the AI: ${e.message}`);
+    if (run === sessionId) progressTo(0, `Could not load the AI: ${e.message}`);
   }
 });
 
