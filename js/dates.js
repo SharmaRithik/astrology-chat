@@ -18,7 +18,7 @@ const whole = (word) => `(?<![\\p{L}\\p{M}])${word}(?![\\p{L}\\p{M}])`;
 
 const RELATIVE = [
   [new RegExp(`\\bday after tomorrow\\b|\\bparson?\\b|${whole('परसों')}`, 'iu'), 2],
-  [new RegExp(`\\btomorrow\\b|\\btmrw\\b|\\bkal\\b|${whole('कल')}`, 'iu'), 1],
+  [new RegExp(`\\btomorrow\\b|\\btmrw\\b|\\bkal\\b(?![\\s-]*sarp)|${whole('कल')}`, 'iu'), 1],
   [/\byesterday\b/i, -1],
   [new RegExp(`\\btoday\\b|\\btonight\\b|\\baaj\\b|${whole('आज')}`, 'iu'), 0],
 ];

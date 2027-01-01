@@ -62,3 +62,10 @@ test('no report where the Sun does not rise', () => {
   assert.equal(reply.report, '');
   assert.match(reply.system, /Saturn that day/);
 });
+
+test('Kal Sarp is a yoga, not tomorrow', () => {
+  assert.equal(dateOf('Is kal sarp dosh bad for me?'), null);
+  assert.equal(dateOf('Do I have kal-sarp yoga?'), null);
+  assert.equal(ask('Is kal sarp dosh bad for me?').report, '');
+  assert.equal(dateOf('kal kaisa rahega?'), '2026-12-30');
+});
