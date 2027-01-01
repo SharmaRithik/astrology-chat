@@ -53,13 +53,28 @@ export async function isDownloaded() {
   return (await wllama.modelManager.getModels()).some((model) => model.url === url);
 }
 
+// One completion at a time: a second one waits until the first has finished.
+let idle = Promise.resolve();
+async function acquire() {
+  const before = idle;
+  let release;
+  idle = new Promise((resolve) => { release = resolve; });
+  await before;
+  return release;
+}
+
 // Process the chart prompt ahead of the first question, so the answer starts quickly.
 export async function prepare(system) {
   await load();
-  await wllama.createChatCompletion({
-    messages: [{ role: 'system', content: system }, { role: 'user', content: 'Hello' }],
-    max_tokens: 1,
-  });
+  const release = await acquire();
+  try {
+    await wllama.createChatCompletion({
+      messages: [{ role: 'system', content: system }, { role: 'user', content: 'Hello' }],
+      max_tokens: 1,
+    });
+  } finally {
+    release();
+  }
 }
 
 // history: the few messages turn.js keeps. The system prompt stays cached between messages.
@@ -68,11 +83,24 @@ export async function stream(system, history, options, signal) {
   const limit = (await gpu) ? MAX_TOKENS : CPU_MAX_TOKENS;
   // The UI sends -1 for no limit; the device limit still applies.
   const asked = Number(options.max_tokens);
-  return wllama.createChatCompletion({
-    messages: [{ role: 'system', content: system }, ...history],
-    stream: true,
-    max_tokens: asked > 0 ? Math.min(asked, limit) : limit,
-    ...SAMPLING,
-    abortSignal: signal,
-  });
+  const release = await acquire();
+  try {
+    const chunks = await wllama.createChatCompletion({
+      messages: [{ role: 'system', content: system }, ...history],
+      stream: true,
+      max_tokens: asked > 0 ? Math.min(asked, limit) : limit,
+      ...SAMPLING,
+      abortSignal: signal,
+    });
+    return (async function* reply() {
+      try {
+        yield* chunks;
+      } finally {
+        release();
+      }
+    })();
+  } catch (e) {
+    release();
+    throw e;
+  }
 }
